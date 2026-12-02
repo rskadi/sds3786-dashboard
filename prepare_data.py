@@ -4,10 +4,14 @@ Entrées (data/raw/) :
   - unemployment analysis.csv         JD1 : chômage (% pop. active, OIT modélisé), 1991-2021
   - Global Dataset of Inflation.csv   JD2 : inflation globale / alimentaire / énergie, 1970-2022
   - countries.json                    JD3 : métadonnées Banque mondiale (région, groupe de revenu)
+  - wdi_NY.GDP.MKTP.KD.ZG.json        JD4 : croissance du PIB (% annuel), API Banque mondiale (WDI)
+  - wdi_NY.GDP.PCAP.PP.KD.json        JD4 : PIB par habitant, PPA ($ internationaux constants 2021), WDI
+  - happiness_owid.csv                JD5 : bonheur (échelle de Cantril 0-10), World Happiness Report via
+                                            Our World in Data, 2011-2024
 
 Sorties (data/clean/) :
-  - panel.csv      1 ligne = 1 pays x 1 année (9 colonnes)
-  - countries.csv  1 ligne = 1 pays, statistiques résumées + profil économique (KMeans)
+  - panel.csv      1 ligne = 1 pays x 1 année (12 colonnes)
+  - countries.csv  1 ligne = 1 pays, statistiques résumées + profils économiques (KMeans, k = 2 à 6)
 
 Usage : python prepare_data.py
 """
@@ -46,6 +50,8 @@ INCOME_FR = {
     "Not classified": "Non classé",
 }
 N_CLUSTERS = 4  # k=2 a la meilleure silhouette mais ne sépare que « stable / instable » ; k=4 reste lisible
+K_RANGE = range(2, 7)  # profils précalculés pour chaque k : le tableau de bord laisse choisir k
+WDI = {"NY.GDP.MKTP.KD.ZG": "gdp_growth", "NY.GDP.PCAP.PP.KD": "gdp_pc"}
 
 
 def load_unemployment():
@@ -77,6 +83,18 @@ def load_metadata():
     meta["region"] = meta["region"].map(REGIONS_FR)
     meta["income_group"] = meta["income_group"].map(INCOME_FR).fillna("Non classé")
     return meta
+
+
+def load_wdi(indicator, name):
+    """Indicateur de l'API Banque mondiale (déjà en format long : 1 ligne = 1 pays x 1 année)."""
+    rows = json.loads((RAW / f"wdi_{indicator}.json").read_text())[1]
+    return pd.DataFrame({"iso3": r["countryiso3code"], "year": int(r["date"]), name: r["value"]}
+                        for r in rows if r["countryiso3code"])
+
+
+def load_happiness():
+    df = pd.read_csv(RAW / "happiness_owid.csv").rename(columns={"code": "iso3", "cantril_ladder_score": "happiness"})
+    return df.dropna(subset=["iso3"])[["iso3", "year", "happiness"]]  # sans code = régions agrégées
 
 
 MAX_GAP = 2  # longueur maximale (en années) d'un trou que l'on comble
@@ -123,11 +141,15 @@ def country_profiles(panel):
     X = StandardScaler().fit_transform(feats[ok])
 
     print("Silhouette selon k :", {k: round(silhouette_score(X, KMeans(k, n_init=10, random_state=0).fit_predict(X)), 3)
-                                   for k in range(2, 7)})
-    km = KMeans(N_CLUSTERS, n_init=10, random_state=0).fit(X)
-    prof.loc[ok, "cluster"] = km.labels_
-    prof["profile"] = prof["cluster"].map(name_clusters(prof[ok])).fillna("Données insuffisantes")
-    return prof.drop(columns="cluster")
+                                   for k in K_RANGE})
+    for k in K_RANGE:  # un profil par valeur de k ; « profile » = k retenu (4)
+        prof.loc[ok, "cluster"] = KMeans(k, n_init=10, random_state=0).fit(X).labels_
+        prof[f"profile_k{k}"] = prof["cluster"].map(name_clusters(prof[ok])).fillna("Données insuffisantes")
+    prof["profile"] = prof[f"profile_k{N_CLUSTERS}"]
+    # Repères de niveau de vie, pour décrire les profils (non utilisés pour les former)
+    extra = panel.groupby("iso3")[["gdp_pc", "happiness"]].median().rename(
+        columns={"gdp_pc": "gdp_pc_median", "happiness": "happiness_median"})
+    return prof.drop(columns="cluster").merge(extra, on="iso3", how="left")
 
 
 def name_clusters(prof):
@@ -141,9 +163,15 @@ def name_clusters(prof):
         unemp = "chômage élevé" if c.unemp_median > med.unemp_median else "chômage faible"
         names[k] = f"{infl}, {unemp}"
     # Si deux groupes ont le même nom, on les distingue par le signe de leur courbe de Phillips
+    base = dict(names)  # on teste les doublons sur les noms d'origine, avant d'en modifier aucun
     for k, g in prof.groupby("cluster"):
-        if list(names.values()).count(names[k]) > 1:
+        if list(base.values()).count(base[k]) > 1:
             names[k] += " (r < 0)" if g["phillips_r"].median() < 0 else " (r ≥ 0)"
+    seen = {}
+    for k in sorted(names):  # avec k grand, des noms peuvent encore se répéter : on les numérote
+        seen[names[k]] = seen.get(names[k], 0) + 1
+        if list(names.values()).count(names[k]) > 1:
+            names[k] += f" ({seen[names[k]]})"
     return names
 
 
@@ -157,8 +185,16 @@ def main():
     panel = panel[panel.iso3.isin(infl.iso3)]
     panel = impute(panel)
 
-    cols = ["iso3", "country", "region", "income_group", "year", "unemployment"] + INFL_COLS
-    panel = panel[cols].round(2)
+    # Jeux complémentaires (JD4, JD5) : jointure gauche sur pays + année, valeurs manquantes laissées vides
+    for ind, name in WDI.items():
+        panel = panel.merge(load_wdi(ind, name), on=["iso3", "year"], how="left")
+    panel = panel.merge(load_happiness(), on=["iso3", "year"], how="left")
+    print("Couverture des jeux complémentaires (%) :",
+          (panel[["gdp_growth", "gdp_pc", "happiness"]].notna().mean() * 100).round(1).to_dict())
+
+    cols = ["iso3", "country", "region", "income_group", "year", "unemployment"] + INFL_COLS + \
+           ["gdp_growth", "gdp_pc", "happiness"]
+    panel = panel[cols].round({c: 2 for c in cols[5:]} | {"gdp_pc": 0, "happiness": 3})
     print(f"Panel final : {panel.iso3.nunique()} pays, {len(panel)} lignes, "
           f"{panel.dropna(subset=['unemployment', 'inflation']).shape[0]} paires chômage-inflation complètes")
     print("Manquants restants (%) :", (panel[INFL_COLS].isna().mean() * 100).round(1).to_dict())
