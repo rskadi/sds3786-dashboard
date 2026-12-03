@@ -1,70 +1,84 @@
-"""Préparation des données : nettoyage, jointure, imputation et regroupement (clustering).
+"""Préparation des données : nettoyage, jointure, imputation, classification et regroupement (clustering).
 
-Entrées (data/raw/) :
-  - unemployment analysis.csv         JD1 : chômage (% pop. active, OIT modélisé), 1991-2021
-  - Global Dataset of Inflation.csv   JD2 : inflation globale / alimentaire / énergie, 1970-2022
-  - countries.json                    JD3 : métadonnées Banque mondiale (région, groupe de revenu)
-  - wdi_NY.GDP.MKTP.KD.ZG.json        JD4 : croissance du PIB (% annuel), API Banque mondiale (WDI)
-  - wdi_NY.GDP.PCAP.PP.KD.json        JD4 : PIB par habitant, PPA ($ internationaux constants 2021), WDI
-  - happiness_owid.csv                JD5 : bonheur (échelle de Cantril 0-10), World Happiness Report via
-                                            Our World in Data, 2011-2024
+Entrées (data/raw/) — 3 jeux de données seulement :
+  - unemployment analysis.csv          JD1 : chômage (% pop. active, OIT modélisé), 1991-2021
+  - Global Dataset of Inflation.csv    JD2 : inflation globale / alimentaire / énergie, 1970-2022
+  - HDR23-24_Composite_indices_complete_time_series.csv
+                                       JD3 : PNUD, Rapport sur le développement humain 2023-24 — UN SEUL
+                                             grand jeu (206 lignes x 1 076 colonnes, 1990-2022) : IDH, espérance
+                                             de vie, scolarité, RNB/hab., inégalités, genre, CO2, empreinte
+                                             matérielle, population, région et groupe IDH
 
 Sorties (data/clean/) :
-  - panel.csv      1 ligne = 1 pays x 1 année (12 colonnes)
-  - countries.csv  1 ligne = 1 pays, statistiques résumées + profils économiques (KMeans, k = 2 à 6)
+  - panel.csv      1 ligne = 1 pays x 1 année (toutes les variables des 6 sections)
+  - countries.csv  1 ligne = 1 pays : profils KMeans (section 6) et classification du groupe IDH (section 4)
 
 Usage : python prepare_data.py
 """
-import json
+import difflib
+import re
+import unicodedata
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import accuracy_score, silhouette_score
+from sklearn.model_selection import cross_val_predict, StratifiedKFold
 from sklearn.preprocessing import StandardScaler
 
 RAW, CLEAN = Path("data/raw"), Path("data/clean")
-YEARS = range(1991, 2022)  # période commune aux deux jeux (JD1 s'arrête en 2021)
-SERIES = {  # on garde les 3 séries d'inflation utiles ; sous-jacente et prix à la production ont 30-35 % de manquants
+YEARS = range(1991, 2022)  # période commune aux 3 jeux (JD1 s'arrête en 2021)
+SERIES = {
     "Headline Consumer Price Inflation": "inflation",
     "Food Consumer Price Inflation": "food_inflation",
     "Energy Consumer Price Inflation": "energy_inflation",
 }
 INFL_COLS = list(SERIES.values())
-REGIONS_FR = {
-    "East Asia & Pacific": "Asie de l'Est et Pacifique",
-    "Europe & Central Asia": "Europe et Asie centrale",
-    "Latin America & Caribbean": "Amérique latine et Caraïbes",
-    "Middle East & North Africa": "Moyen-Orient et Afrique du Nord",
-    "Middle East, North Africa, Afghanistan & Pakistan": "Moyen-Orient et Afrique du Nord",
-    "North America": "Amérique du Nord",
-    "South Asia": "Asie du Sud",
-    "Sub-Saharan Africa": "Afrique subsaharienne",
+
+# Variables gardées dans JD3 (préfixe des colonnes larges « le_1990 », « le_1991 », …) -> nom dans le panel
+HDR_VARS = {
+    "hdi": "hdi",               # Indice de développement humain (0-1)
+    "le": "life_exp",           # espérance de vie à la naissance
+    "le_f": "life_exp_f", "le_m": "life_exp_m",
+    "eys": "school_expected",   # années de scolarité attendues
+    "mys": "school_mean",       # années de scolarité moyennes (25 ans +)
+    "gnipc": "gni_pc",          # RNB par habitant, PPA ($ 2017)
+    "ihdi": "ihdi",             # IDH ajusté aux inégalités
+    "coef_ineq": "ineq_coef",   # coefficient d'inégalité humaine (%)
+    "ineq_inc": "ineq_income",  # inégalité de revenu (%)
+    "gii": "gii",               # indice d'inégalité de genre (0-1)
+    "lfpr_f": "lfpr_f", "lfpr_m": "lfpr_m",  # taux d'activité femmes / hommes (%)
+    "pr_f": "parl_f",           # % de sièges au parlement occupés par des femmes
+    "mmr": "maternal_mort",     # mortalité maternelle (pour 100 000 naissances)
+    "abr": "adol_birth",        # naissances chez les adolescentes (pour 1 000 femmes 15-19 ans)
+    "co2_prod": "co2_pc",       # émissions de CO2 par habitant (t)
+    "mf": "material_fp",        # empreinte matérielle par habitant (t)
+    "phdi": "phdi",             # IDH ajusté aux pressions planétaires
+    "pop_total": "population",  # population (millions)
 }
-INCOME_FR = {
-    "High income": "Revenu élevé",
-    "Upper middle income": "Revenu intermédiaire supérieur",
-    "Lower middle income": "Revenu intermédiaire inférieur",
-    "Low income": "Faible revenu",
-    "Not classified": "Non classé",
+REGIONS_FR = {  # codes PNUD (texte abrégé) -> libellés
+    "AS": "États arabes", "EAP": "Asie de l'Est et Pacifique", "ECA": "Europe et Asie centrale",
+    "LAC": "Amérique latine et Caraïbes", "SA": "Asie du Sud", "SSA": "Afrique subsaharienne",
 }
-N_CLUSTERS = 4  # k=2 a la meilleure silhouette mais ne sépare que « stable / instable » ; k=4 reste lisible
-K_RANGE = range(2, 7)  # profils précalculés pour chaque k : le tableau de bord laisse choisir k
-WDI = {"NY.GDP.MKTP.KD.ZG": "gdp_growth", "NY.GDP.PCAP.PP.KD": "gdp_pc"}
+HDI_GROUPS_FR = {"Very High": "IDH très élevé", "High": "IDH élevé", "Medium": "IDH moyen", "Low": "IDH faible"}
+MAX_GAP = 2  # trou maximal (années) comblé par interpolation
+K_RANGE = range(2, 7)
 
 
+# ---------------------------------------------------------------- lecture + nettoyage
 def load_unemployment():
-    df = pd.read_csv(RAW / "unemployment analysis.csv", encoding="utf-8-sig")
+    df = pd.read_csv(RAW / "unemployment analysis.csv", encoding="utf-8-sig")  # BOM en tête de fichier
     long = df.melt(id_vars=["Country Name", "Country Code"], var_name="year", value_name="unemployment")
-    long = long.rename(columns={"Country Name": "country", "Country Code": "iso3"})
+    long = long.rename(columns={"Country Name": "name_jd1", "Country Code": "iso3"})
     long["year"] = long["year"].astype(int)
     return long
 
 
 def load_inflation():
-    # Fichier encodé en latin-1 (sinon « C�te d'Ivoire ») ; colonnes constantes/vides supprimées.
-    df = pd.read_csv(RAW / "Global Dataset of Inflation.csv", encoding="latin-1")
+    df = pd.read_csv(RAW / "Global Dataset of Inflation.csv", encoding="latin-1")  # sinon « C�te d'Ivoire »
     df = df[df["Series Name"].isin(SERIES)]
     year_cols = [str(y) for y in YEARS]
     long = df.melt(id_vars=["Country Code", "Series Name"], value_vars=year_cols, var_name="year", value_name="value")
@@ -73,139 +87,141 @@ def load_inflation():
     return wide.rename(columns={"Country Code": "iso3", **SERIES})
 
 
-def load_metadata():
-    rows = json.loads((RAW / "countries.json").read_text())[1]
-    meta = pd.DataFrame(
-        {"iso3": r["id"], "region": r["region"]["value"].strip(), "income_group": r["incomeLevel"]["value"].strip()}
-        for r in rows
-    )
-    meta = meta[meta["region"] != "Aggregates"]  # retire les agrégats (Monde, régions, groupes de revenu)
-    meta["region"] = meta["region"].map(REGIONS_FR)
-    meta["income_group"] = meta["income_group"].map(INCOME_FR).fillna("Non classé")
-    return meta
+def load_hdr():
+    """JD3 est en format très large (1 colonne par variable x année) : on le passe en format long."""
+    df = pd.read_csv(RAW / "HDR23-24_Composite_indices_complete_time_series.csv", encoding="latin-1")
+    df = df[~df.iso3.str.startswith("ZZ")]  # retire les 11 agrégats (Monde, régions, groupes IDH)
+    meta = df[["iso3", "country", "region", "hdicode"]].copy()
+    meta["region"] = meta["region"].map(REGIONS_FR).fillna("Pays développés (OCDE et autres)")  # région vide = pays développés
+    meta["hdi_group"] = meta.pop("hdicode").map(HDI_GROUPS_FR)
+    cols = [c for c in df.columns if re.fullmatch(r"[a-z_0-9]+_(\d{4})", c) and re.sub(r"_\d{4}$", "", c) in HDR_VARS]
+    long = df.melt(id_vars="iso3", value_vars=cols, var_name="var_year", value_name="value")
+    long["var"] = long.var_year.str.replace(r"_\d{4}$", "", regex=True).map(HDR_VARS)
+    long["year"] = long.var_year.str[-4:].astype(int)
+    long["value"] = pd.to_numeric(long["value"], errors="coerce")  # quelques cellules texte -> NaN
+    wide = long.pivot_table(index=["iso3", "year"], columns="var", values="value").reset_index()
+    return meta, wide[wide.year.isin(YEARS)]
 
 
-def load_wdi(indicator, name):
-    """Indicateur de l'API Banque mondiale (déjà en format long : 1 ligne = 1 pays x 1 année)."""
-    rows = json.loads((RAW / f"wdi_{indicator}.json").read_text())[1]
-    return pd.DataFrame({"iso3": r["countryiso3code"], "year": int(r["date"]), name: r["value"]}
-                        for r in rows if r["countryiso3code"])
+def normalize(name):
+    """Données textuelles : minuscules, sans accents ni ponctuation, mots triés."""
+    s = unicodedata.normalize("NFKD", str(name)).encode("ascii", "ignore").decode().lower()
+    return " ".join(sorted(re.sub(r"[^a-z ]", " ", s).split()))
 
 
-def load_happiness():
-    df = pd.read_csv(RAW / "happiness_owid.csv").rename(columns={"code": "iso3", "cantril_ladder_score": "happiness"})
-    return df.dropna(subset=["iso3"])[["iso3", "year", "happiness"]]  # sans code = régions agrégées
+def check_names(panel):
+    """Contrôle de la jointure par code ISO3 : les noms de JD1 et JD3 se ressemblent-ils ? (similarité de texte)"""
+    pairs = panel.drop_duplicates("iso3")[["iso3", "name_jd1", "country"]]
+    pairs["sim"] = [difflib.SequenceMatcher(None, normalize(a), normalize(b)).ratio()
+                    for a, b in zip(pairs.name_jd1, pairs.country)]
+    low = pairs[pairs.sim < 0.6].sort_values("sim")
+    print(f"Noms à vérifier (similarité < 0,6) : {len(low)} sur {len(pairs)}")
+    print(low.to_string(index=False))
 
 
-MAX_GAP = 2  # longueur maximale (en années) d'un trou que l'on comble
-
-
+# ---------------------------------------------------------------- imputation
 def fill_short_gaps(s, max_gap=MAX_GAP):
-    """Interpolation linéaire des trous d'au plus `max_gap` années, entourés de vraies valeurs.
-    Un trou plus long reste entièrement vide (`interpolate(limit=2)` en remplirait les 2 premières années)."""
+    """Interpolation linéaire des seuls trous d'au plus `max_gap` années entourés de vraies valeurs."""
     missing = s.isna()
-    gap_len = missing.groupby((~missing).cumsum()).transform("sum")  # taille du trou auquel appartient chaque année
+    gap_len = missing.groupby((~missing).cumsum()).transform("sum")
     return s.mask(missing & (gap_len <= max_gap), s.interpolate(limit_area="inside"))
 
 
-def impute(panel):
-    """Comble, pays par pays, les trous de 2 ans ou moins ; les trous plus longs et les bords restent vides."""
+def impute(panel, cols):
     panel = panel.sort_values(["iso3", "year"]).copy()
-    before = panel[INFL_COLS].isna().sum()
-    panel[INFL_COLS] = panel.groupby("iso3")[INFL_COLS].transform(fill_short_gaps)
-    filled = before - panel[INFL_COLS].isna().sum()
-    print("Valeurs imputées par interpolation :", filled.to_dict())
+    before = panel[cols].isna().sum()
+    panel[cols] = panel.groupby("iso3")[cols].transform(fill_short_gaps)
+    print("Imputées par interpolation (trous ≤ 2 ans) :", {k: int(v) for k, v in (before - panel[cols].isna().sum()).items() if v})
     return panel
 
 
-def country_profiles(panel):
-    """Statistiques par pays + KMeans sur 5 attributs -> profil économique."""
-    def stats(g):
-        both = g.dropna(subset=["unemployment", "inflation"])
-        return pd.Series({
-            "unemp_median": g["unemployment"].median(),
-            "unemp_std": g["unemployment"].std(),
-            "infl_median": g["inflation"].median(),
-            "infl_std": g["inflation"].std(),
-            "phillips_r": both["unemployment"].corr(both["inflation"]) if len(both) >= 20 else np.nan,
-        })
+def regression_impute(panel):
+    """Imputation par régression : l'IDH manque pour ~6 % des lignes (surtout les années 1990), alors que ses
+    composantes (espérance de vie, scolarité attendue et moyenne, RNB/hab.) sont présentes. On apprend
+    IDH ~ espérance de vie + scolarité attendue + scolarité moyenne + log(RNB/hab.) sur les lignes complètes,
+    puis on prédit les manquantes. Les valeurs imputées sont marquées (colonne hdi_imputed)."""
+    feats = ["life_exp", "school_expected", "school_mean", "log_gni"]
+    X = panel.assign(log_gni=np.log(panel.gni_pc))[feats]
+    train = panel.hdi.notna() & X.notna().all(axis=1)
+    model = LinearRegression().fit(X[train], panel.hdi[train])
+    todo = panel.hdi.isna() & X.notna().all(axis=1)
+    panel["hdi_imputed"] = todo
+    panel.loc[todo, "hdi"] = model.predict(X[todo]).clip(0, 1)
+    print(f"IDH imputé par régression : {todo.sum()} valeurs (R² = {model.score(X[train], panel.hdi[train]):.3f})")
+    return panel
 
-    prof = panel.groupby("iso3").apply(stats, include_groups=False).reset_index()
-    prof = prof.merge(panel[["iso3", "country", "region", "income_group"]].drop_duplicates(), on="iso3")
 
-    feats = prof[["unemp_median", "unemp_std", "infl_median", "infl_std", "phillips_r"]].copy()
-    # L'inflation est très asymétrique (hyperinflations) -> échelle log signée avant standardisation
-    for c in ["infl_median", "infl_std"]:
-        feats[c] = np.sign(feats[c]) * np.log1p(feats[c].abs())
-    ok = feats.notna().all(axis=1)
-    X = StandardScaler().fit_transform(feats[ok])
+# ---------------------------------------------------------------- classification (section 4) et clustering (section 6)
+CLASS_FEATS = ["gni_pc", "unemployment", "inflation", "co2_pc", "material_fp"]
+CLUSTER_FEATS = ["co2_pc", "material_fp", "phdi"]
 
+
+def classify(prof):
+    """Peut-on deviner le groupe IDH d'un pays SANS santé ni éducation ? Forêt aléatoire, validation croisée 5 plis."""
+    X = prof[CLASS_FEATS].copy()
+    X["gni_pc"] = np.log10(X["gni_pc"])
+    ok = X.notna().all(axis=1) & prof.hdi_group.notna()
+    clf = RandomForestClassifier(300, random_state=0, max_depth=5)
+    pred = cross_val_predict(clf, X[ok], prof.hdi_group[ok], cv=StratifiedKFold(5, shuffle=True, random_state=0))
+    prof.loc[ok, "hdi_group_pred"] = pred
+    acc = accuracy_score(prof.hdi_group[ok], pred)
+    imp = pd.Series(clf.fit(X[ok], prof.hdi_group[ok]).feature_importances_, CLASS_FEATS).sort_values(ascending=False)
+    print(f"Classification du groupe IDH : exactitude {acc:.1%} (validation croisée) | importances {imp.round(3).to_dict()}")
+    imp.rename("importance").to_csv(CLEAN / "feature_importance.csv")
+    return prof
+
+
+def cluster(prof):
+    """KMeans sur l'empreinte environnementale (CO2, empreinte matérielle, IDH planétaire), k = 2 à 6."""
+    F = prof[CLUSTER_FEATS].copy()
+    F[["co2_pc", "material_fp"]] = np.log1p(F[["co2_pc", "material_fp"]])  # très asymétriques -> log
+    ok = F.notna().all(axis=1)
+    X = StandardScaler().fit_transform(F[ok])
     print("Silhouette selon k :", {k: round(silhouette_score(X, KMeans(k, n_init=10, random_state=0).fit_predict(X)), 3)
                                    for k in K_RANGE})
-    for k in K_RANGE:  # un profil par valeur de k ; « profile » = k retenu (4)
-        prof.loc[ok, "cluster"] = KMeans(k, n_init=10, random_state=0).fit(X).labels_
-        prof[f"profile_k{k}"] = prof["cluster"].map(name_clusters(prof[ok])).fillna("Données insuffisantes")
-    prof["profile"] = prof[f"profile_k{N_CLUSTERS}"]
-    # Repères de niveau de vie, pour décrire les profils (non utilisés pour les former)
-    extra = panel.groupby("iso3")[["gdp_pc", "happiness"]].median().rename(
-        columns={"gdp_pc": "gdp_pc_median", "happiness": "happiness_median"})
-    return prof.drop(columns="cluster").merge(extra, on="iso3", how="left")
-
-
-def name_clusters(prof):
-    """Nom lisible pour chaque groupe, déduit de ses médianes comparées à la médiane mondiale."""
-    med = prof[["unemp_median", "infl_median", "infl_std"]].median()
-    names = {}
-    for k, g in prof.groupby("cluster"):
-        c = g[["unemp_median", "infl_median", "infl_std"]].median()
-        infl = "Inflation élevée et volatile" if c.infl_std > 2 * med.infl_std else (
-            "Inflation élevée" if c.infl_median > med.infl_median else "Inflation faible")
-        unemp = "chômage élevé" if c.unemp_median > med.unemp_median else "chômage faible"
-        names[k] = f"{infl}, {unemp}"
-    # Si deux groupes ont le même nom, on les distingue par le signe de leur courbe de Phillips
-    base = dict(names)  # on teste les doublons sur les noms d'origine, avant d'en modifier aucun
-    for k, g in prof.groupby("cluster"):
-        if list(base.values()).count(base[k]) > 1:
-            names[k] += " (r < 0)" if g["phillips_r"].median() < 0 else " (r ≥ 0)"
-    seen = {}
-    for k in sorted(names):  # avec k grand, des noms peuvent encore se répéter : on les numérote
-        seen[names[k]] = seen.get(names[k], 0) + 1
-        if list(names.values()).count(names[k]) > 1:
-            names[k] += f" ({seen[names[k]]})"
-    return names
+    for k in K_RANGE:
+        lab = pd.Series(KMeans(k, n_init=10, random_state=0).fit_predict(X), index=F.index[ok])
+        # Nom de chaque groupe d'après son CO2 médian (du plus sobre au plus émetteur)
+        order = prof.loc[ok].groupby(lab)["co2_pc"].median().sort_values().index
+        names = {c: f"Profil {i + 1} · CO₂ ≈ {prof.loc[lab[lab == c].index, 'co2_pc'].median():.1f} t/hab."
+                 for i, c in enumerate(order)}
+        prof[f"profile_k{k}"] = lab.map(names).reindex(prof.index).fillna("Données insuffisantes")
+    return prof
 
 
 def main():
-    unemp, infl, meta = load_unemployment(), load_inflation(), load_metadata()
+    unemp, infl = load_unemployment(), load_inflation()
+    meta, hdr = load_hdr()
     print(f"JD1 chômage : {unemp.iso3.nunique()} entités | JD2 inflation : {infl.iso3.nunique()} pays | "
-          f"JD3 métadonnées : {len(meta)} pays")
+          f"JD3 PNUD : {len(meta)} pays, {hdr.shape[1] - 2} variables")
 
-    # Jointure : pays présents dans les 3 sources (les agrégats de JD1 disparaissent via JD3)
+    # Jointure sur ISO3 + année : la jointure interne avec les pays de JD3 retire les agrégats de JD1
     panel = unemp.merge(meta, on="iso3").merge(infl, on=["iso3", "year"], how="left")
-    panel = panel[panel.iso3.isin(infl.iso3)]
-    panel = impute(panel)
+    panel = panel[panel.iso3.isin(infl.iso3)].merge(hdr, on=["iso3", "year"], how="left")
+    check_names(panel)
+    panel = panel.drop(columns="name_jd1")
 
-    # Jeux complémentaires (JD4, JD5) : jointure gauche sur pays + année, valeurs manquantes laissées vides
-    for ind, name in WDI.items():
-        panel = panel.merge(load_wdi(ind, name), on=["iso3", "year"], how="left")
-    panel = panel.merge(load_happiness(), on=["iso3", "year"], how="left")
-    print("Couverture des jeux complémentaires (%) :",
-          (panel[["gdp_growth", "gdp_pc", "happiness"]].notna().mean() * 100).round(1).to_dict())
+    num_cols = INFL_COLS + list(HDR_VARS.values())
+    panel = impute(panel, num_cols)
+    panel = regression_impute(panel)
+    # Série temporelle dérivée : croissance annuelle du RNB/hab. et variation du chômage
+    panel["gni_growth"] = panel.groupby("iso3")["gni_pc"].pct_change(fill_method=None) * 100
+    panel["d_unemp"] = panel.groupby("iso3")["unemployment"].diff()
 
-    cols = ["iso3", "country", "region", "income_group", "year", "unemployment"] + INFL_COLS + \
-           ["gdp_growth", "gdp_pc", "happiness"]
-    panel = panel[cols].round({c: 2 for c in cols[5:]} | {"gdp_pc": 0, "happiness": 3})
-    print(f"Panel final : {panel.iso3.nunique()} pays, {len(panel)} lignes, "
-          f"{panel.dropna(subset=['unemployment', 'inflation']).shape[0]} paires chômage-inflation complètes")
-    print("Manquants restants (%) :", (panel[INFL_COLS].isna().mean() * 100).round(1).to_dict())
+    print("Manquants restants (%) :", (panel[num_cols].isna().mean() * 100).round(1).to_dict())
+    print(f"Panel final : {panel.iso3.nunique()} pays, {len(panel)} lignes, {panel.shape[1]} colonnes")
 
-    prof = country_profiles(panel)
-    print("Profils :", prof.profile.value_counts().to_dict())
-
+    # Un pays = médiane 2011-2021 (période la mieux couverte)
+    recent = panel[panel.year >= 2011]
+    prof = recent.groupby("iso3")[CLASS_FEATS + ["phdi", "hdi", "life_exp"]].median().reset_index()
+    prof = prof.merge(meta, on="iso3")
     CLEAN.mkdir(exist_ok=True)
-    panel.to_csv(CLEAN / "panel.csv", index=False)
+    prof = cluster(classify(prof))
+    print("Profils (k = 4) :", prof.profile_k4.value_counts().to_dict())
+
+    panel.round(3).to_csv(CLEAN / "panel.csv", index=False)
     prof.round(3).to_csv(CLEAN / "countries.csv", index=False)
-    print("Écrit :", CLEAN / "panel.csv", CLEAN / "countries.csv")
+    print("Écrit :", CLEAN / "panel.csv", CLEAN / "countries.csv", CLEAN / "feature_importance.csv")
 
 
 if __name__ == "__main__":

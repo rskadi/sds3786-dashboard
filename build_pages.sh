@@ -3,7 +3,7 @@
 # À relancer après chaque modification de app.py ou des données.
 set -e
 rm -rf docs
-.venv/bin/panel convert app.py --to pyodide-worker --out docs --title "Inflation & chômage" \
+.venv/bin/panel convert app.py --to pyodide-worker --out docs --title "Comment vont les pays ?" \
   --requirements pandas numpy "plotly>=5.20,<6"
 mv docs/app.html docs/index.html
 mkdir -p docs/data/clean && cp data/clean/*.csv docs/data/clean/
