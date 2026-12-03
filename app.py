@@ -267,7 +267,7 @@ def s1_data(d, period, measure):
 
 
 def s1_answer(d):
-    rs = d.groupby("iso3").apply(lambda g: r_of(g, "unemployment", "infl"), include_groups=False).dropna()
+    rs = d.groupby("iso3")[["unemployment", "infl"]].apply(lambda g: r_of(g, "unemployment", "infl")).dropna()
     if rs.empty:
         return answer("Chômage et inflation vont-ils ensemble ?", "Pas assez de données.")
     med = rs.median()
@@ -300,7 +300,9 @@ def s1_scatter(d, thr):
 
 
 def s1_hist(d):
-    rs = d.groupby(["iso3", "country"]).apply(lambda g: r_of(g, "unemployment", "infl"), include_groups=False)
+    if d.empty:
+        return empty()
+    rs = d.groupby(["iso3", "country"])[["unemployment", "infl"]].apply(lambda g: r_of(g, "unemployment", "infl"))
     rs = rs.dropna().rename("r").reset_index()
     if rs.empty:
         return empty()
@@ -315,7 +317,9 @@ def s1_hist(d):
 
 
 def s1_map(d):
-    rs = d.groupby(["iso3", "country"]).apply(lambda g: r_of(g, "unemployment", "infl"), include_groups=False)
+    if d.empty:
+        return empty()
+    rs = d.groupby(["iso3", "country"])[["unemployment", "infl"]].apply(lambda g: r_of(g, "unemployment", "infl"))
     rs = rs.dropna().rename("r").reset_index()
     if rs.empty:
         return empty()
@@ -355,7 +359,7 @@ def s2_bars(d, thr):
     s = d.groupby("year").gni_growth.median().dropna()
     if s.empty:
         return empty()
-    share = d.groupby("year").apply(lambda g: (g.gni_growth < thr).mean() * 100, include_groups=False).reindex(s.index)
+    share = ((d.gni_growth < thr).groupby(d.year).mean() * 100).reindex(s.index)
     colors = [STATUS["bad"][0] if v < thr else (STATUS["warn"][0] if v < 2 else STATUS["good"][0]) for v in s]
     fig = go.Figure(go.Bar(x=s.index, y=s.values, marker_color=colors, name="Croissance médiane (%)",
                            hovertemplate="%{x} : %{y:.1f} %<extra></extra>"))
