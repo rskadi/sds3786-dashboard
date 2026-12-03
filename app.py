@@ -179,19 +179,21 @@ focus = pn.widgets.RadioButtonGroup(options={}, value=None, visible=False, butto
                                     stylesheets=["".join(f".bk-btn:nth-child({k + 1}) {{ border-bottom:3px solid {c} !important }}"
                                                          for k, c in enumerate(PATH_COLORS))])
 PERIOD_OPTIONS = ["1991–2021"] + [f"{a}–{b}" for a, b in PERIODS]
+# Libellés des boutons : toute la période, ou une décennie (la valeur reste « début–fin » pour les calculs)
+PERIOD_LABELS = dict(zip(["Toutes les années", "Années 1990", "Années 2000", "Années 2010"], PERIOD_OPTIONS))
 # Monde
 map_metric = pn.widgets.RadioButtonGroup(options=list(INDIC), value="Inflation", **TOGGLE)
 rank_order = pn.widgets.RadioButtonGroup(options=["Plus élevés", "Plus bas"], value="Plus élevés", **TOGGLE)
 # Phillips
-phil_period = pn.widgets.RadioButtonGroup(options=PERIOD_OPTIONS, value="1991–2021", **TOGGLE)
+phil_period = pn.widgets.RadioButtonGroup(options=PERIOD_LABELS, value="1991–2021", **TOGGLE)
 # Okun
-okun_period = pn.widgets.RadioButtonGroup(options=PERIOD_OPTIONS, value="1991–2021", **TOGGLE)
+okun_period = pn.widgets.RadioButtonGroup(options=PERIOD_LABELS, value="1991–2021", **TOGGLE)
 okun_lag = pn.widgets.RadioButtonGroup(options=["Même année", "Année suivante"], value="Même année", **TOGGLE)
 # Bien-être
 HAPPY_X = {"Chômage": "unemployment", "Inflation": "infl", "Indice de misère": "misery", "PIB par habitant": "gdp_pc"}
 happy_x = pn.widgets.RadioButtonGroup(options=list(HAPPY_X), value="Chômage", **TOGGLE)
 happy_color = pn.widgets.RadioButtonGroup(options=["Revenu", "Région"], value="Revenu", **TOGGLE)
-happy_control = pn.widgets.Checkbox(name="À PIB par habitant égal", value=True, width=200, sizing_mode="fixed",
+happy_control = pn.widgets.Checkbox(name="À revenu égal", value=True, width=140, sizing_mode="fixed",
                                     margin=(12, 12))
 # Profils
 k_sel = pn.widgets.IntSlider(name="Nombre de profils (k)", start=2, end=6, value=4, width=220, sizing_mode="fixed")
@@ -323,6 +325,16 @@ data = pn.bind(apply_groups, BASE, region, income, countries)  # sélection filt
 # ================================================================ cartes KPI, mini-graphiques et phrases
 CSS = f"""
 :host {{ color:{TEXT}; font-family:{FONT} }}
+.story {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-bottom:14px }}
+.st {{ display:flex; gap:12px; background:color-mix(in srgb, {ACCENT} 10%, transparent);
+       border:1px solid color-mix(in srgb, {ACCENT} 35%, transparent); border-radius:12px; padding:12px 14px }}
+.st .no {{ flex:0 0 28px; height:28px; border-radius:14px; background:{ACCENT}; color:{TEXT}; font-weight:700;
+           display:flex; align-items:center; justify-content:center; font-size:14px }}
+.st .q {{ font-size:12.5px; color:{TEXT2} }}
+.st .a {{ font-size:16px; font-weight:700; color:{TEXT}; margin-top:2px }}
+.st .go {{ font-size:11.5px; color:{TEXT3}; margin-top:3px }}
+.explore {{ font-size:13px; color:{TEXT3}; margin:-4px 0 14px 2px }}
+.explore b {{ color:{TEXT2}; font-weight:600 }}
 .grid {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:14px }}
 .kpi {{ background:{SURFACE}; border:1px solid {BORDER}; border-radius:12px; padding:14px 16px 8px; position:relative }}
 .kpi::before {{ content:""; position:absolute; left:0; top:14px; bottom:14px; width:3px; border-radius:3px; background:var(--c) }}
@@ -337,6 +349,11 @@ CSS = f"""
 .tip {{ background:color-mix(in srgb, {ACCENT} 10%, transparent); border:1px solid color-mix(in srgb, {ACCENT} 30%, transparent);
         padding:9px 14px; border-radius:10px; font-size:13.5px; color:{TEXT2}; line-height:1.5 }}
 .tip b {{ color:{TEXT} }}
+.ans {{ background:color-mix(in srgb, {ACCENT} 10%, transparent); border-left:4px solid {ACCENT}; padding:10px 16px;
+        border-radius:8px }}
+.ans .q {{ font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:{TEXT3}; font-weight:600 }}
+.ans .a {{ font-size:18px; color:{TEXT}; font-weight:600; margin-top:3px }}
+.ans .n {{ font-size:13px; color:{TEXT3}; margin-top:3px }}
 .hero h1 {{ font-size:22px; font-weight:700; margin:0; letter-spacing:-.01em; color:{TEXT} }}
 .hero p {{ margin:4px 0 0; color:{TEXT3}; font-size:13px }}
 .sub {{ color:{TEXT3}; font-size:13px; padding-top:10px }}
@@ -374,19 +391,6 @@ def spark(values, color, mark=None):
             f'vector-effect="non-scaling-stroke"/>{marker}</svg>')
 
 
-def gauge(r):
-    """Jauge de −1 à +1 pour un coefficient de corrélation."""
-    if pd.isna(r):
-        return ""
-    x = (r + 1) * 50
-    return (f'<svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none">'
-            f'<rect x="0" y="15" width="50" height="4" fill="{BLUE}" opacity=".35"/>'
-            f'<rect x="50" y="15" width="50" height="4" fill="{RED}" opacity=".35"/>'
-            f'<rect x="49.7" y="11" width=".6" height="12" fill="{TEXT3}"/>'
-            f'<rect x="{x - 1:.1f}" y="7" width="2" height="20" rx="1" fill="{TEXT}"/></svg>'
-            f'<div class="scale"><span>−1 Phillips</span><span>0</span><span>+1</span></div>')
-
-
 def kpi(title, value, level, badge="", context="", chart=""):
     color, icon = STATUS[level]
     badge = f'<span class="b">{icon} {badge.split(" (")[0]}</span>' if badge else ""
@@ -400,6 +404,12 @@ def tip(text):
     return f'<div class="tip">{text}</div>' if text else ""
 
 
+def answer(question, text, note=""):
+    """En tête de chaque onglet : la question posée, puis la réponse en une ligne (recalculée selon les filtres)."""
+    note = f'<div class="n">{note}</div>' if note else ""
+    return f'<div class="ans"><div class="q">{question}</div><div class="a">{text}</div>{note}</div>'
+
+
 def colored(v, level_fn):
     return f'<b style="color:{STATUS[level_fn(v)[0]][0]}">{num(v)}</b>'
 
@@ -408,16 +418,10 @@ def legend_html():
     rows = [("good", "chômage < 5 % · inflation 0–3 %"), ("warn", f"chômage 5–10 % · inflation 3–{HIGH_INFL} %"),
             ("bad", f"chômage ≥ 10 % · inflation > {HIGH_INFL} %"), ("cold", "déflation (< 0 %)")]
     items = "".join(f'<div><b style="color:{STATUS[k][0]}">{STATUS[k][1]}</b>&nbsp; {t}</div>' for k, t in rows)
-    return f'<div class="legend">{items}<div><b style="color:{BLUE}">●</b>&nbsp; r &lt; 0 : courbe de Phillips</div></div>'
+    return f'<div class="legend">{items}<div><b style="color:{BLUE}">●</b>&nbsp; bleu : chômage et inflation en sens inverse</div></div>'
 
 
-def r_window(y):
-    """Fenêtre de 10 ans finissant en `y` (r se calcule sur une série d'années, pas sur une seule)."""
-    a = max(int(PANEL.year.min()), y - 9)
-    return a, a + 9
-
-
-def kpis_html(d, base, infl_thr, unemp_thr, mode, y):
+def kpis_html(d, y):
     if d.empty:
         return tip("Aucun pays ne correspond aux filtres.")
     by_year = d.groupby("year")[["unemployment", "infl", "gdp_growth"]].median()
@@ -425,32 +429,53 @@ def kpis_html(d, base, infl_thr, unemp_thr, mode, y):
     u_prev, i_prev, g_prev = (by_year[c].get(y - 1, np.nan) for c in by_year)
     vs_prev = ((lambda v, up=True: f"{trend(v, up)} vs {y - 1}") if y - 1 in by_year.index
                else (lambda v, up=True: "première année"))
-    a, b = r_window(y)
-    r = per_country_r(d[d.year.between(a, b)])
-    stag = alerts(base, d, infl_thr, unemp_thr, mode, y).query("alert == 'Stagflation'")
-    lu, li, lg, ls = unemp_level(u), infl_level(i, HIGH_INFL), growth_level(g), ("bad" if len(stag) else "good")
+    lu, li, lg = unemp_level(u), infl_level(i, HIGH_INFL), growth_level(g)
     return '<div class="grid">' + "".join([
         kpi(f"Chômage médian · {y}", num(u), *lu, vs_prev(u - u_prev), spark(by_year.unemployment, STATUS[lu[0]][0], y)),
-        kpi(f"Inflation · {y}", num(i), *li, f"{vs_prev(i - i_prev)} · cible {TARGET} %",
+        kpi(f"Inflation médiane · {y}", num(i), *li, f"{vs_prev(i - i_prev)} · cible {TARGET} %",
             spark(by_year.infl, STATUS[li[0]][0], y)),
         kpi(f"Croissance du PIB · {y}", num(g), *lg, vs_prev(g - g_prev, False),
             spark(by_year.gdp_growth, STATUS[lg[0]][0], y)),
-        kpi(f"Lien chômage–inflation · {a}–{b}", num(r.median(), "{:+.2f}", ""), "info", r_words(r.median()),
-            f"r &lt; 0 dans {(r < 0).sum()} pays sur {len(r)}", gauge(r.median())),
-        kpi(f"Stagflation · {y}", f"{len(stag)} pays", ls, "À surveiller" if len(stag) else "Aucun",
-            ", ".join(stag.country.head(2)) + ("…" if len(stag) > 2 else ""),
-            spark(stagflation_by_year(d, infl_thr, unemp_thr, mode), STATUS[ls][0], y)),
     ]) + "</div>"
+
+
+def story_html(d, base, infl_thr, unemp_thr, mode, y):
+    """Le fil du tableau de bord : la question découpée en 4 étapes, chacune répondue par un onglet numéroté."""
+    if d.empty:
+        return ""
+    r = per_country_r(d)
+    med = r.median() if len(r) else np.nan
+    s1 = (("Oui" if med <= -0.3 else "Un peu" if med <= -0.1 else "Pas vraiment") +
+          f" ({(r < 0).mean() * 100:.0f}&#160;% des pays)") if len(r) else "n/d"
+    r2 = per_country_r(d, "gdp_growth", "d_unemp")
+    s2 = f"La croissance ({(r2 < 0).mean() * 100:.0f}&#160;% des pays)" if len(r2) else "n/d"
+    res = ols(d, ["unemployment", "infl", "log_gdp_pc"])
+    if res is None:
+        s3 = "n/d (bonheur : 2011–2021)"
+    else:
+        u, i = res.coef["unemployment"], res.coef["infl"]
+        ratio = max(abs(u), abs(i)) / max(min(abs(u), abs(i)), 1e-9)
+        s3 = f"{'Le chômage' if abs(u) > abs(i) else 'L’inflation'} (×{ratio:.0f})"
+    n = (alerts(base, d, infl_thr, unemp_thr, mode, y).alert == "Stagflation").sum()
+    steps = [("Vont-ils ensemble ?", s1), ("Qu’est-ce qui fait bouger le chômage ?", s2),
+             ("Lequel fait le plus mal aux gens ?", s3), ("Où frappent-ils en même temps ?", f"{n} pays en stagflation ({y})")]
+    return '<div class="story">' + "".join(
+        f'<div class="st"><div class="no">{k}</div><div><div class="q">{q}</div><div class="a">{a}</div>'
+        f'<div class="go">→ onglet {k}</div></div></div>' for k, (q, a) in enumerate(steps, start=1)) + "</div>" + \
+        ('<div class="explore">Pour vérifier ces réponses : <b>Explorer · Carte</b> (où ?) · '
+         '<b>Explorer · Pays semblables</b> (quel type de pays ?) · <b>Explorer · Fiche pays</b> (un pays précis)</div>')
 
 
 def world_tip(d, metric, year):
     col, fn, *_ = INDIC[metric]
+    q = f"Explorer · Où en est chaque pays en {year} ?"
     m = d[d.year == year].dropna(subset=[col])
     if m.empty:
-        return tip("Bonheur : données disponibles de 2011 à 2021 seulement." if metric == "Bonheur" else "")
-    bad = m[col].map(lambda v: fn(v)[0] == "bad").sum()
-    return tip(f"{metric} en {year} : <b>{bad} pays sur {len(m)}</b> en zone ⚠ ({fn(INDIC[metric][2][-1])[1]}). "
-               f"Cliquez un pays pour ouvrir sa fiche.")
+        return answer(q, "Pas de données" + (" (bonheur : 2011–2021 seulement)" if metric == "Bonheur" else ""))
+    bad = m[m[col].map(lambda v: fn(v)[0] == "bad")]
+    worst = (bad.nsmallest(3, col) if col in ("gdp_growth", "happiness") else bad.nlargest(3, col)).country
+    return answer(q, f"{len(bad)} pays sur {len(m)}" + (f" : {' · '.join(worst)}…" if len(bad) else ""),
+                  "Sert à situer sur la carte les pays des étapes 1 à 4. Cliquez un pays pour ouvrir sa fiche.")
 
 
 # Hauteurs de l'onglet « Le lien » : les deux cartes de droite (+ marges internes 24 px chacune, écart 14 px)
@@ -462,34 +487,31 @@ SMALL = 10  # en dessous, une sélection est trop petite pour des statistiques s
 
 
 def decade_story(d):
-    """Décrit les trois décennies (pas seulement la première et la dernière)."""
-    dec = [(f"{a}–{b}", per_country_r(d[d.year.between(a, b)]).median()) for a, b in PERIODS]
-    dec = [(p, v) for p, v in dec if pd.notna(v)]
+    """r médian de chaque décennie, et s'il s'affaiblit."""
+    dec = [per_country_r(d[d.year.between(a, b)]).median() for a, b in PERIODS]
+    dec = [v for v in dec if pd.notna(v)]
     if len(dec) < 2:
         return ""
-    values = " → ".join(f"{num(v, '{:+.2f}', '')} ({p})" for p, v in dec)
-    i = min(range(len(dec)), key=lambda k: dec[k][1])  # décennie où le lien de Phillips est le plus marqué
-    (p_best, best), (_, last) = dec[i], dec[-1]
-    if best >= -0.1:
-        verdict = "aucune décennie ne montre de lien net"
-    elif i < len(dec) - 1 and abs(last) < abs(best) / 2:
-        verdict = f"le lien est le plus marqué en {p_best}, puis s'affaiblit"
-    else:
-        verdict = f"le lien est le plus marqué en {p_best}"
-    return f" Par décennie : {values} ; {verdict}."
+    weaker = " : le lien s'affaiblit" if abs(dec[-1]) < abs(min(dec)) / 2 else ""
+    return "Par décennie : " + " → ".join(num(v, "{:+.2f}", "") for v in dec) + weaker + "."
+
+
+def small_warning(n):
+    return f"⚠ Seulement {n} pays : à lire avec prudence. " if n < SMALL else ""
 
 
 def link_tip(d, period):
-    dd = d.dropna(subset=["unemployment", "infl"])
-    r_all = dd.unemployment.corr(dd.infl) if len(dd) > 2 else np.nan
+    q = "Étape 1 · Quand le chômage monte, l'inflation baisse-t-elle ?"
     r = per_country_r(d)
-    strong = (r <= -0.5).sum()
-    warn = (f"<b style='color:{STATUS['warn'][0]}'>⚠ Seulement {len(r)} pays sélectionné{'s' if len(r) > 1 else ''} :"
-            f" à lire avec prudence.</b> " if len(r) < SMALL else "")
-    return tip(f"{warn}Tous pays confondus : <b>{r_words(r_all)}</b> (r = {num(r_all, '{:+.2f}', '')}). Pays par pays, "
-               f"<b>{(r < 0).mean() * 100 if len(r) else 0:.0f} %</b> suivent la courbe de Phillips, "
-               f"{'dont ' + str(strong) + ' fortement' if strong else 'aucun fortement'}."
-               f"{decade_story(d) if period == PERIOD_OPTIONS[0] else ''}")
+    if r.empty:
+        return answer(q, "Pas assez de données")
+    med = r.median()
+    verdict = "Oui, nettement" if med <= -0.3 else "Un peu" if med <= -0.1 else "Pas vraiment"
+    strength = "presque nul" if abs(med) < 0.1 else "faible" if abs(med) < 0.3 else "modéré" if abs(med) < 0.5 else "fort"
+    return answer(q, f"{verdict} : seulement {(r < 0).mean() * 100:.0f} % des pays vont dans ce sens, et le lien typique est "
+                     f"{strength} (r médian {num(med, '{:+.2f}', '')}).",
+                  small_warning(len(r)) + (decade_story(d) if period == PERIOD_OPTIONS[0]
+                                           else f"Décennie choisie : {period}."))
 
 
 def profiles_html(d, k):
@@ -503,28 +525,46 @@ def profiles_html(d, k):
         f'<td>{colored(x.u, unemp_level)}</td><td>{colored(x.i, lambda v: infl_level(v, HIGH_INFL))}</td>'
         f'<td>{num(x.gdp / 1000, "{:.0f}", " k$")}</td>'
         f'<td>{colored(x.h, happy_level).replace(" %", "")}</td></tr>' for name, x in g.iterrows())
-    return ('<table class="p"><tr><th>Profil · médianes 1991–2021</th><th>Pays</th><th>Chômage</th>'
-            f'<th>Inflation</th><th>PIB/hab.</th><th>Bonheur</th></tr>{rows}</table>'
-            '<div class="sub">Profils formés sur chômage et inflation seulement ; PIB/hab. et bonheur les décrivent.</div>')
+    # sur un écran étroit, le tableau défile dans sa carte au lieu d'élargir la page
+    return ('<div style="overflow-x:auto"><table class="p"><tr><th>Profil · médianes 1991–2021</th><th>Pays</th>'
+            f'<th>Chômage</th><th>Inflation</th><th>PIB/hab.</th><th>Bonheur</th></tr>{rows}</table></div>')
 
 
-def peers_tip(chosen):
-    if not chosen:
-        return tip("Ajoutez des pays au filtre <b>Pays</b> pour voir leurs plus proches voisins de profil.")
-    lines = [f"<b>{NAMES[i]}</b> → {', '.join(peers(i))}" for i in chosen if peers(i)]
-    return tip("Pays les plus semblables : " + " · ".join(lines) + ".") if lines else ""
+def profile_tip(d, k, chosen):
+    """Pays semblables : le lien de l'étape 1 dépend-il du type de pays ?"""
+    q = "Explorer · Le lien chômage–inflation dépend-il du type de pays ?"
+    col = f"profile_k{k}"
+    p = PROFILES[PROFILES.iso3.isin(d.iso3) & (PROFILES[col] != "Données insuffisantes")].dropna(subset=["phillips_r"])
+    g = p.groupby(col).phillips_r.agg(["median", lambda r: (r < 0).mean() * 100, "size"])
+    g = g[g["size"] >= 3]
+    if g.empty:
+        text = "Pas assez de pays pour comparer les profils."
+    else:
+        best = g["median"].idxmin()
+        med, pct = g.loc[best, "median"], g.loc[best].iloc[1]
+        text = (f"Oui : il est le plus net chez « {best} » ({pct:.0f}&#160;% des pays, r médian {num(med, '{:+.2f}', '')})."
+                if med <= -0.1 else "Non : aucun type de pays ne montre de lien net.")
+    peers_line = " · ".join(f"{NAMES[i]} → {', '.join(peers(i))}" for i in chosen if peers(i))
+    note = ("Sert à comparer un pays à ses semblables (KMeans sur chômage et inflation). " +
+            (f"Voisins : {peers_line}." if peers_line else "Choisissez un pays à gauche pour voir ses 3 voisins."))
+    return answer(q, text, note)
 
 
-def country_empty(chosen):
-    return "" if chosen else tip("Aucun pays choisi. Ajoutez-en dans le filtre <b>Pays</b> de la barre latérale, ou cliquez "
-                                 "un pays sur la carte, dans le classement, un nuage ou le tableau d'alertes.")
-
-
-def country_sub(iso):
-    if iso not in NAMES.index:
-        return ""
-    info = PANEL[PANEL.iso3 == iso].iloc[0]
-    return f'<div class="sub">{info.region} · {info.income_group}</div>'
+def country_answer(base, iso, chosen):
+    """Fiche pays : les réponses des étapes 1, 2 et 4 pour un seul pays."""
+    q = "Explorer · Et pour un pays précis ?"
+    if not chosen or iso not in NAMES.index:
+        return answer(q, "Choisissez un pays à gauche, ou cliquez-en un sur n'importe quel graphique.",
+                      "Sert à vérifier les réponses des étapes sur un seul pays, comparé à sa région.")
+    c = base[base.iso3 == iso]
+    r1 = c.unemployment.corr(c.infl)
+    r2 = c.gdp_growth.corr(c.d_unemp)
+    n = int(((c.infl > HIGH_INFL) & (c.d_unemp > 0.2)).sum())
+    s1 = r_words(r1).split(" (")[0] + (" (sens inverse)" if pd.notna(r1) and r1 <= -0.1 else "")
+    s2 = "la croissance fait baisser le chômage" if pd.notna(r2) and r2 <= -0.1 else "pas de lien net avec la croissance"
+    info = c.iloc[0]
+    return answer(q, f"{NAMES[iso]} · étape 1 : {s1} · étape 2 : {s2} · étape 4 : {n} an{'s' if n > 1 else ''} de stagflation",
+                  f"{info.region} · {info.income_group}. Courbes du pays (blanc) et de sa région (pointillés).")
 
 
 def category_tip(base, iso):
@@ -543,44 +583,43 @@ def category_tip(base, iso):
 
 
 def alerts_tip(base, d, infl_thr, unemp_thr, mode, year):
-    n = alerts(base, d, infl_thr, unemp_thr, mode, year).alert.value_counts()
+    a = alerts(base, d, infl_thr, unemp_thr, mode, year)
+    stag = a[a.alert == "Stagflation"].country
     per_year = stagflation_by_year(d, infl_thr, unemp_thr, mode)
-    peak = f" Pic : <b>{per_year.idxmax()}</b> ({per_year.max()} pays)." if len(per_year) and per_year.max() else ""
     slow = "chômage en hausse" if mode == "Chômage en hausse" else "croissance < 1 %"
-    return tip(f"{year} : <b style='color:{STATUS['bad'][0]}'>{n.get('Stagflation', 0)} pays en stagflation</b>"
-               f" (inflation > {infl_thr} % et {slow}) · {n.get('Inflation très élevée', 0)} en inflation "
-               f"très élevée · {n.get('Ralentissement', 0)} en ralentissement seulement.{peak}")
+    peak = f" Pic : {per_year.idxmax()} ({per_year.max()} pays)." if len(per_year) and per_year.max() else ""
+    text = f"{len(stag)} pays : {' · '.join(stag.head(4))}{'…' if len(stag) > 4 else ''}" if len(stag) else "Aucun"
+    return answer(f"Étape 4 · Où chômage et inflation frappent-ils en même temps en {year} ?", text,
+                  f"Stagflation = inflation > {infl_thr} % et {slow}.{peak}")
 
 
 def okun_tip(d, ycol):
+    q = "Étape 2 · Si l'inflation n'explique pas le chômage, la croissance l'explique-t-elle ?"
     dd = d.dropna(subset=["gdp_growth", ycol])
     dd = dd[dd.gdp_growth.between(-15, 15)]  # guerres et effondrements écartés de la pente
     r = per_country_r(d, "gdp_growth", ycol)
     if len(dd) < 10 or r.empty:
-        return tip("Trop peu de données pour cette sélection.")
+        return answer(q, "Pas assez de données")
     slope = np.polyfit(dd.gdp_growth, dd[ycol], 1)[0]
+    pct = (r < 0).mean() * 100
     when = "la même année" if ycol == "d_unemp" else "l'année suivante"
-    warn = (f"<b style='color:{STATUS['warn'][0]}'>⚠ Seulement {len(r)} pays : à lire avec prudence.</b> "
-            if len(r) < SMALL else "")
-    return tip(f"{warn}Loi d'Okun : quand la croissance accélère de 1 pt, le chômage varie de <b>{num(slope, '{:+.2f}', ' pt')}</b> "
-               f"{when}. Le lien attendu (r &lt; 0) existe dans <b>{(r < 0).mean() * 100:.0f} %</b> des pays "
-               f"(r médian {num(r.median(), '{:+.2f}', '')}) : bien plus net que la courbe de Phillips.")
+    return answer(q, f"{'Oui' if pct >= 60 else 'Pas clairement'}, dans {pct:.0f} % des pays : +1 pt de croissance "
+                     f"≈ {num(slope, '{:+.2f}', ' pt')} de chômage {when}.",
+                  small_warning(len(r)) + "Le chômage suit la croissance bien plus que l'inflation.")
 
 
 def happy_tip(d, control):
+    q = "Étape 3 · Lequel fait le plus mal aux gens : le chômage ou l'inflation ?"
     res = ols(d, ["unemployment", "infl"] + (["log_gdp_pc"] if control else []))
     if res is None:
-        return tip("Bonheur : trop peu de données pour cette sélection (disponible de 2011 à 2021).")
+        return answer(q, "Pas assez de données (bonheur : 2011–2021 seulement)")
     u, i = res.coef["unemployment"], res.coef["infl"]
-    big, small = ("de chômage", "d'inflation") if abs(u) > abs(i) else ("d'inflation", "de chômage")
     ratio = max(abs(u), abs(i)) / max(min(abs(u), abs(i)), 1e-9)
-    head = ("À niveau de vie égal (PIB/hab.)" if control else "Sans tenir compte du niveau de vie")
-    other = ("Décochez « À PIB par habitant égal » : l'effet de l'inflation grossit, car les pays pauvres ont à la fois "
-             "plus d'inflation et moins de bonheur." if control else
-             "Cochez « À PIB par habitant égal » : l'effet de l'inflation fond, il reflétait surtout la pauvreté.")
-    return tip(f"{head}, +1 pt {big} pèse environ <b>{ratio:.0f} fois</b> plus sur le bonheur que +1 pt {small} "
-               f"({num(u, '{:+.3f}', '')} pour le chômage, {num(i, '{:+.3f}', '')} pour l'inflation, en points sur 10 ; "
-               f"{int(res.n.iloc[0])} pays-années, 2011–2021). {other}")
+    worst = "Le chômage" if abs(u) > abs(i) else "L'inflation"
+    note = ("Mesuré par le bonheur (0–10), à revenu égal. Sans cette case, l'inflation semble pire : les pays pauvres ont à la fois plus d'inflation "
+            "et moins de bonheur." if control else
+            "Sans tenir compte du revenu : l'effet de l'inflation reflète surtout la pauvreté. Cochez « À revenu égal ».")
+    return answer(q, f"{worst}, environ {ratio:.0f} fois plus.", note)
 
 
 # ================================================================ figures
@@ -623,7 +662,7 @@ def map_fig(d, metric, year):
         m = per_country_r(d).rename("r").reset_index().merge(PROFILES[["iso3", "country"]])
         fig = px.choropleth(m, color="r", color_continuous_scale=DIVERGING, range_color=(-1, 1), **hover)
         fig.update_layout(coloraxis_colorbar=dict(thickness=10, len=0.6, outlinewidth=0))
-        title = f"r par pays · {d.year.min()}–{d.year.max()} · bleu = Phillips, rouge = inverse"
+        title = f"Le lien par pays · {d.year.min()}–{d.year.max()} · bleu = chômage et inflation en sens inverse"
     else:
         col, unit = INDIC[metric][0], INDIC[metric][3]
         m, order, colors = level_frame(d[d.year == year].dropna(subset=[col]), metric)
@@ -660,7 +699,7 @@ def ranking_fig(d, metric, year, order_by="Plus élevés"):
         r["country"] = r.iso3.map(NAMES)
         fig = px.bar(r, x="r", y="country", orientation="h", custom_data=["iso3"], color_discrete_sequence=[BLUE],
                      text=r.r.map(lambda v: num(v, "{:+.2f}", "")), labels={"country": ""})
-        title, ys = "Liens de Phillips les plus forts", list(r.country)
+        title, ys = "Pays où le lien est le plus fort", list(r.country)
     fig.update_yaxes(categoryorder="array", categoryarray=ys, autorange="reversed", showgrid=False)
     xs = np.concatenate([t.x for t in fig.data])
     fig.update_xaxes(range=[min(min(xs), 0) * 1.3, max(max(xs), 0) * 1.25], showgrid=False, visible=False)
@@ -727,7 +766,7 @@ def phillips_fig(d, base, chosen, period):
             note = hidden_note(iso).replace(" · ", "")
             corner_badge(fig, f"<b>{NAMES[iso]}</b> · r = {num(r, '{:+.2f}', '')}<br>{r_words(r)}"
                               + (f"<br><span style='font-size:11px;color:{TEXT3}'>{note}</span>" if note else ""))
-            sub = "Un point par année · couleur = décennie · pente ↘ = courbe de Phillips"
+            sub = "Un point par année · couleur = décennie"
         else:  # plusieurs pays : une couleur par pays, une droite de tendance chacun
             for k, iso in enumerate(chosen):
                 c = d[d.iso3 == iso]
@@ -738,7 +777,7 @@ def phillips_fig(d, base, chosen, period):
                          NAMES[iso] + (f" (r = {num(c.unemployment.corr(c.infl), '{:+.2f}', '')})" if ok else ""))
                 if ok:
                     trend_line(fig, c.unemployment, c.infl, "", legend=False, color=color, width=2.5)
-            sub = "Un point par année · couleur = pays · pente ↘ = courbe de Phillips"
+            sub = "Un point par année · couleur = pays"
         fig.update_xaxes(title_text="Chômage (%)")
         fig.update_yaxes(title_text="Inflation (%)")
         return style(fig, subtitle(sub), PHILLIPS_H).update_layout(uirevision="|".join(chosen), margin_t=70)
@@ -751,7 +790,7 @@ def phillips_fig(d, base, chosen, period):
                pts.unemployment.max()], color=TEXT3, dash="dash", width=1.5)
     lo, hi = pts.infl.quantile([0.01, 0.99])  # on coupe les 1 % extrêmes pour que le nuage reste lisible
     fig.update_yaxes(range=[lo - 2, hi + 2])
-    sub = f"Un point par pays (moyenne {period}) · pente ↘ = courbe de Phillips · cliquez un point pour le détailler"
+    sub = f"Un point par pays (moyenne {period}) · pente ↘ = chômage ↑, inflation ↓"
     # uirevision change avec la vue : Plotly réinitialise alors zoom et axes au lieu de garder ceux de la vue précédente
     return style(fig, subtitle(sub), PHILLIPS_H).update_layout(uirevision="tous", margin_t=70)
 
@@ -772,7 +811,7 @@ def r_hist_fig(d, chosen):
                           textfont_color=TEXT2, marker_cornerradius=3)
         fig.update_xaxes(range=[-1, 1], zeroline=True)
         fig.update_yaxes(categoryorder="array", categoryarray=list(df.country), autorange="reversed")
-        return style(fig, f"r par pays · {len(r)} pays", SIDE_H).update_layout(bargap=0.35)
+        return style(fig, f"Le lien dans chaque pays (r) · {len(r)} pays", SIDE_H).update_layout(bargap=0.35)
     df = r.rename("r").reset_index()
     df["sign"] = np.where(df.r < 0, "r < 0", "r ≥ 0")
     fig = px.histogram(df, x="r", color="sign", nbins=20, range_x=(-1, 1),
@@ -780,7 +819,7 @@ def r_hist_fig(d, chosen):
     fig.add_vline(x=r.median(), line=dict(color=TEXT3, dash="dot"))
     fig.update_traces(marker_line_width=0)
     fig.update_layout(yaxis_title="Pays", bargap=0.12, showlegend=False)
-    return style(fig, f"Un r par pays · {len(r)} pays", SIDE_H)
+    return style(fig, f"Le lien dans chaque pays (r) · bleu = sens inverse", SIDE_H)
 
 
 def decade_fig(d, period):
@@ -795,7 +834,7 @@ def decade_fig(d, period):
                       marker_color=[BLUE if period in (p, PERIOD_OPTIONS[0]) else "#26446b" for p in df.period])
     pad = max(0.05, df.r.abs().max() * 0.4)  # marge pour que les petites barres restent visibles
     fig.update_yaxes(range=[min(df.r.min(), 0) - pad, max(df.r.max(), 0) + pad])
-    return style(fig, "r médian par décennie", SIDE_H)
+    return style(fig, "Le lien par décennie (r médian)", SIDE_H)
 
 
 def profile_fig(d, k, x_axis):
@@ -813,7 +852,7 @@ def profile_fig(d, k, x_axis):
     if x == "unemp_median":
         fig.add_vrect(x0=0, x1=5, fillcolor=STATUS["good"][0], opacity=0.07, line_width=0)  # zones saines
     band(fig, 0.5, 3)  # (unités de données, même en échelle log)
-    return style(fig, "Un point par pays", 520).update_layout(showlegend=False)
+    return style(fig, "Un point par pays · couleur = profil", 520).update_layout(showlegend=False)
 
 
 COUNTRY_BANDS = {"unemployment": (0, 5), "infl": (0, 3), "gdp_growth": (2, None), "happiness": (6.5, None)}
@@ -909,19 +948,19 @@ def okun_fig(d, chosen, lag):
     fig.update_xaxes(range=[-12, 16])
     fig.update_yaxes(range=[-4, 5])
     when = "la même année" if y == "d_unemp" else "l'année suivante"
-    sub = f"Un point par pays et par année · pente ↘ = quand le PIB accélère, le chômage baisse {when}"
+    sub = f"Un point par pays et par année · pente ↘ = croissance ↑, chômage ↓"
     return style(fig, f"Croissance vs chômage<br><span style='font-size:12px;color:{TEXT3}'>{sub}</span>", 460
                  ).update_layout(margin_t=70)
 
 
 def okun_vs_phillips_fig(d, lag):
     """Quel lien est le plus fiable ? Part des pays où le signe attendu (r < 0) est observé."""
-    rows = [("Phillips<br>chômage ↔ inflation", per_country_r(d)),
-            ("Okun<br>croissance ↔ chômage", per_country_r(d, "gdp_growth", OKUN_Y[lag]))]
+    rows = [("Chômage<br>vs inflation", per_country_r(d)),
+            ("Croissance<br>vs chômage", per_country_r(d, "gdp_growth", OKUN_Y[lag]))]
     df = pd.DataFrame([(k, (r < 0).mean() * 100, r.median()) for k, r in rows if len(r)], columns=["lien", "pct", "r"])
     if df.empty:
         return empty()
-    fig = px.bar(df, x="lien", y="pct", labels={"lien": "", "pct": "% des pays avec r < 0"},
+    fig = px.bar(df, x="lien", y="pct", labels={"lien": "", "pct": "% des pays où le lien attendu existe"},
                  text=[f"{p:.0f} % · r méd. {num(r, '{:+.2f}', '')}" for p, r in zip(df.pct, df.r)])
     fig.update_traces(marker_color=[BLUE, AQUA][:len(df)], width=0.5, textposition="outside", cliponaxis=False,
                       textfont=dict(color=TEXT, size=13), marker_cornerradius=4)
@@ -969,7 +1008,7 @@ def happy_fig(d, x_name, color_by):
     fig.add_scatter(x=10 ** span if log else span, y=slope * span + b, mode="lines", hoverinfo="skip",
                     line=dict(color=TEXT3, dash="dash", width=1.5),
                     name=f"Tendance (r = {num(xs.corr(pts.happiness), '{:+.2f}', '')})")
-    sub = "Un point par pays (moyenne 2011–2021) · plus haut = plus heureux"
+    sub = "Un point par pays (moyenne 2011–2021)"
     return style(fig, f"Bonheur vs {x_name if x == 'gdp_pc' else x_name.lower()}<br><span style='font-size:12px;color:{TEXT3}'>{sub}</span>",
                  480).update_layout(margin_t=70)
 
@@ -979,22 +1018,25 @@ def happy_coef_fig(d, control):
     res = ols(d, ["unemployment", "infl"] + (["log_gdp_pc"] if control else []))
     if res is None:
         return empty("Trop peu de données (bonheur : 2011–2021)")
-    res = res.loc[["unemployment", "infl"]].assign(label=["+1 pt de chômage", "+1 pt d'inflation"])
+    res = res.loc[["unemployment", "infl"]].assign(label=["Chômage", "Inflation"])
     sig = (res.coef.abs() > 1.96 * res.se)
     fig = px.bar(res, x="coef", y="label", orientation="h", error_x=1.96 * res.se,
-                 text=res.coef.map(lambda v: num(v, "{:+.3f}", "")), labels={"coef": "Effet sur le bonheur (pts sur 10)",
-                                                                            "label": ""})
+                 labels={"coef": "Points de bonheur perdus (sur 10)", "label": ""})
     fig.update_traces(marker_color=[STATUS["bad"][0] if s and c < 0 else GRAY for s, c in zip(sig, res.coef)],
-                      marker_cornerradius=4, textposition="outside", cliponaxis=False,
-                      textfont=dict(color=TEXT, size=13), error_x_color=TEXT3)
+                      marker_cornerradius=4, error_x_color=TEXT3)
     lo, hi = (res.coef - 1.96 * res.se).min(), (res.coef + 1.96 * res.se).max()
-    fig.update_xaxes(range=[min(lo, 0) * 1.5, max(hi, 0) + abs(lo) * 0.15])
+    for label, c, e in zip(res.label, res.coef, 1.96 * res.se):  # valeur au bout de la marge d'erreur, sans chevauchement
+        fig.add_annotation(x=min(c - e, c + e, 0), y=label, text=num(c, "{:+.3f}", ""), showarrow=False,
+                           xanchor="right", xshift=-8, font=dict(size=15, color=TEXT))
+    fig.update_xaxes(range=[min(lo, 0) * 1.6, max(hi, 0) + abs(lo) * 0.15])
     fig.update_yaxes(autorange="reversed")
     fig.add_vline(x=0, line=dict(color=TEXT3))
-    title = "Effet sur le bonheur" + (" · à PIB/hab. égal" if control else " · sans contrôle")
-    sub = f"Régression, {int(res.n.iloc[0])} pays-années<br>trait = intervalle à 95 % · gris = non significatif"
+    fig.update_yaxes(tickfont=dict(size=15, color=TEXT))
+    title = "Effet de +1 point sur le bonheur"
+    sub = (("À revenu égal" if control else "Sans tenir compte du revenu") +
+           " · trait = marge d'erreur · gris = pas d'effet net")
     return style(fig, f"{title}<br><span style='font-size:12px;color:{TEXT3}'>{sub}</span>", 480).update_layout(
-        margin_t=86, bargap=0.45)
+        margin_t=70, bargap=0.4)
 
 
 # ================================================================ tableau d'alertes
@@ -1046,7 +1088,7 @@ download = pn.widgets.FileDownload(callback=lambda: io.StringIO(table.value.drop
                                    button_type="primary", width=160, sizing_mode="fixed")
 
 # ================================================================ page
-TAB_COUNTRY = 5  # index de l'onglet « Pays »
+TAB_COUNTRY = 6  # index de l'onglet « Fiche pays »
 
 
 def select_country(iso, open_tab=False):
@@ -1084,6 +1126,12 @@ def row(*objects):  # passe à la ligne si l'écran est étroit
     return pn.FlexBox(*objects, flex_wrap="wrap", align_items="flex-start")
 
 
+def field(text):
+    """Petit libellé devant un filtre local (ex. « Période »)."""
+    return html(f'<div class="sub" style="padding-top:9px">{text}</div>', margin=(4, 2, 4, 8), sizing_mode="fixed",
+                width=len(text) * 7 + 12)
+
+
 def toolbar(*widgets):
     """Filtres locaux : ils ne touchent que l'onglet où ils se trouvent."""
     return pn.FlexBox(html('<div class="lbl" style="padding-top:8px">Filtres de l\'onglet</div>', margin=(4, 10),
@@ -1094,13 +1142,13 @@ table.on_click(lambda e: select_country(table.value.iloc[e.row]["iso3"], open_ta
 
 world = pn.Column(
     toolbar(map_metric, rank_order),
+    html(pn.bind(world_tip, data, map_metric, year), margin=(4, 7)),
     row(box(plot(map_fig, data, map_metric, year, open_tab=True), flex="2 1 560px"),
         box(plot(ranking_fig, data, map_metric, year, rank_order, open_tab=True), flex="1 1 300px")),
-    html(pn.bind(world_tip, data, map_metric, year), margin=(4, 7)),
 )
 phil_data = pn.bind(by_period, data, phil_period)
 link = pn.Column(
-    toolbar(phil_period),
+    toolbar(field("Période :"), phil_period),
     html(pn.bind(link_tip, phil_data, phil_period), margin=(4, 7)),
     row(box(plot(phillips_fig, phil_data, BASE, countries, phil_period, open_tab=False, height=PHILLIPS_H),
             flex="3 1 520px"),
@@ -1114,21 +1162,22 @@ link = pn.Column(
 )
 okun_data = pn.bind(by_period, data, okun_period)
 okun = pn.Column(
-    toolbar(okun_period, okun_lag),
+    toolbar(field("Période :"), okun_period, field("Effet :"), okun_lag),
     html(pn.bind(okun_tip, okun_data, pn.bind(OKUN_Y.get, okun_lag)), margin=(4, 7)),
     row(box(plot(okun_fig, okun_data, countries, okun_lag, open_tab=False, height=460), flex="3 1 520px"),
         box(plot(okun_vs_phillips_fig, okun_data, okun_lag, height=460), flex="2 1 300px")),
     box(plot(okun_years_fig, okun_data, height=320), flex="1 1 100%"),
 )
 wellbeing = pn.Column(
-    toolbar(happy_x, happy_color, happy_control),
+    toolbar(happy_control, happy_x, happy_color),
     html(pn.bind(happy_tip, data, happy_control), margin=(4, 7)),
-    row(box(plot(happy_fig, data, happy_x, happy_color, open_tab=False, height=480), flex="3 1 520px"),
-        box(plot(happy_coef_fig, data, happy_control, height=480), flex="2 1 340px")),
+    # la réponse d'abord (barres), puis le détail par pays (nuage)
+    row(box(plot(happy_coef_fig, data, happy_control, height=480), flex="2 1 420px"),
+        box(plot(happy_fig, data, happy_x, happy_color, open_tab=False, height=480), flex="3 1 520px")),
 )
 profiles = pn.Column(
     toolbar(k_sel, prof_x),
-    html(pn.bind(peers_tip, countries), margin=(4, 7)),
+    html(pn.bind(profile_tip, data, k_sel, countries), margin=(4, 7)),
     row(box(plot(profile_fig, data, k_sel, prof_x, height=520), flex="3 1 480px"),
         box(html(pn.bind(profiles_html, data, k_sel), margin=(10, 14)), flex="2 1 440px")),
 )
@@ -1138,8 +1187,7 @@ country_charts = row(box(plot(country_fig, BASE, focus, country_ind, show_region
 country_charts.visible = False
 country_tab = pn.Column(
     toolbar(focus, country_ind, show_region),
-    html(pn.bind(country_sub, focus)),
-    html(pn.bind(country_empty, countries), margin=(4, 7)),
+    html(pn.bind(country_answer, BASE, focus, countries), margin=(4, 7)),
     country_charts,
 )
 stag_pane = pn.pane.Plotly(pn.bind(stag_fig, data, infl_thr, unemp_thr, alert_def, year),
@@ -1156,38 +1204,41 @@ alerts_tab = pn.Column(
 )
 
 TABS_CSS = f"""
-.bk-header {{ border-bottom:1px solid {BORDER}; margin-bottom:10px }}
+.bk-header {{ border-bottom:1px solid {BORDER}; margin-bottom:10px; flex-wrap:wrap; min-width:0 }}
 .bk-tab {{ color:{TEXT3}; background:transparent !important; border:none !important; font-family:{FONT};
-           font-size:14px; font-weight:500; padding:10px 16px; border-bottom:2px solid transparent !important }}
+           font-size:14px; font-weight:500; padding:10px 12px; border-bottom:2px solid transparent !important;
+           white-space:nowrap }}
 .bk-tab:hover {{ color:{TEXT} }}
 .bk-tab.bk-active {{ color:{TEXT}; border-bottom:2px solid {ACCENT} !important }}
 """
-tabs = pn.Tabs(("Monde", world), ("Phillips", link), ("Okun", okun), ("Bien-être", wellbeing),
-               ("Profils", profiles), ("Pays", country_tab), ("Alertes", alerts_tab), dynamic=True, margin=(18, 0, 0, 0), stylesheets=[TABS_CSS])
+tabs = pn.Tabs(("1 · Chômage vs inflation", link), ("2 · Croissance vs chômage", okun),
+               ("3 · Effet sur le bonheur", wellbeing), ("4 · Pays à surveiller", alerts_tab),
+               ("Explorer · Carte", world), ("Explorer · Pays semblables", profiles), ("Explorer · Fiche pays", country_tab),
+               dynamic=True, margin=(18, 0, 0, 0), stylesheets=[TABS_CSS])
 
 GUIDE = f"""
-## Guide
+## Comment lire ce tableau de bord
 
-**Question :** quand le chômage monte, l'inflation baisse-t-elle (Phillips) ? La croissance fait-elle baisser le chômage
-(Okun) ? Et lequel, du chômage ou de l'inflation, nuit le plus au bonheur ?
+**La question :** chômage et inflation vont-ils ensemble, et lequel fait le plus mal ?
+Le tableau de bord y répond en **4 étapes**, résumées sous le titre, une par onglet numéroté :
 
-**Onglets** — *Monde* : carte et classement d'un indicateur · *Phillips* : chômage vs inflation · *Okun* : croissance vs
-chômage · *Bien-être* : bonheur vs chômage, inflation, niveau de vie · *Profils* : pays semblables (KMeans) ·
-*Pays* : fiche détaillée · *Alertes* : pays en stagflation.
+| Onglet | Étape | Pourquoi ces données |
+|---|---|---|
+| 1 · Chômage vs inflation | Vont-ils ensemble ? | Chômage et inflation de 180 pays |
+| 2 · Croissance vs chômage | Qu'est-ce qui fait bouger le chômage ? | La croissance du PIB |
+| 3 · Effet sur le bonheur | Lequel fait le plus mal aux gens ? | Le bonheur (0–10), à revenu égal |
+| 4 · Pays à surveiller | Où frappent-ils en même temps ? | La stagflation : inflation forte et économie qui ralentit |
 
-**Filtres** — la barre latérale (année, régions, revenu, pays) s'applique à **tous** les onglets. Chaque onglet a aussi
-ses **filtres locaux** (ligne « Filtres de l'onglet ») : indicateur, période, décalage, variable, k, seuils…
-Cliquer un pays (carte, classement, nuage, tableau) l'ajoute au filtre Pays. Survol = valeurs, glisser = zoom,
-double-clic = retour.
+Pour vérifier ces réponses, 3 onglets **Explorer** :
+**Carte** (où se trouvent les pays des étapes ?) · **Pays semblables** (le lien dépend-il du type de pays ? KMeans) ·
+**Fiche pays** (les réponses pour un seul pays, comparé à sa région).
 
-**Repères** — chômage : ✓ < 5 % · ! 5–10 % · ⚠ ≥ 10 %. Inflation : ✓ 0–3 % (cible {TARGET} %) · ! 3–{HIGH_INFL} % · ⚠ au-delà.
-Croissance : ✓ ≥ 2 % · ! 0–2 % · ⚠ récession. Bonheur (0–10) : ✓ ≥ 6,5 · ! 5–6,5 · ⚠ < 5.
-Indice de misère = chômage + inflation. r entre −1 et 1 : |r| < 0,1 aucun lien ; < 0,3 faible ; < 0,5 modéré ; sinon fort.
-Corrélation ≠ causalité.
+1. **À gauche**, choisissez l'année et, si vous voulez, des régions, des revenus ou des pays.
+2. **Dans chaque onglet**, l'encadré bleu pose la question et donne la réponse.
+3. **Cliquez un pays** sur une carte, un graphique ou le tableau pour ouvrir sa fiche.
 
-**Données** — chômage : OIT/Banque mondiale ; inflation : Banque mondiale (Ha-Kose-Ohnsorge) ; régions, croissance et
-PIB/hab. : API Banque mondiale ; bonheur : World Happiness Report (Our World in Data, 2011–2021).
-180 pays ; trous ≤ 2 ans interpolés ; inflation > {HYPER} % masquée.
+**Couleurs :** vert = sain · jaune = à surveiller · rouge = préoccupant.
+**r** mesure le lien entre deux séries, de −1 à +1 ; près de 0 = pas de lien.
 """
 
 guide_btn = pn.widgets.Button(name="Guide", icon="help-circle", button_type="primary", button_style="outline",
@@ -1231,10 +1282,11 @@ def filters_bar(regions, incomes, chosen, d):
 
 
 main = pn.Column(
-    html('<div class="hero"><h1>Chômage, inflation, croissance : quels liens, et lequel coûte le plus au bien-être ?</h1>'
-         '</div>', margin=(0, 7, 10, 7)),
+    html('<div class="hero"><h1>Chômage et inflation vont-ils ensemble, et lequel fait le plus mal ?</h1>'
+         '<p>180 pays · 1991–2021 · la réponse en 4 étapes, une par onglet numéroté</p></div>', margin=(0, 7, 10, 7)),
     pn.panel(pn.bind(filters_bar, region, income, countries, data), margin=(0, 3, 8, 3)),
-    html(pn.bind(kpis_html, data, BASE, infl_thr, unemp_thr, alert_def, year), margin=(0, 7)),
+    html(pn.bind(story_html, data, BASE, infl_thr, unemp_thr, alert_def, year), margin=(0, 7)),
+    html(pn.bind(kpis_html, data, year), margin=(0, 7)),
     tabs,
 )
 
@@ -1246,8 +1298,6 @@ def label(text):
 sidebar = [
     label("Année affichée"), year,
     label("Filtres · tous les onglets"), region, income, countries,
-    html(f'<div class="sub" style="padding-top:0">Astuce : cliquer un pays sur la carte, dans un nuage ou dans un '
-         f'tableau l\'ajoute au filtre Pays.</div>', margin=(0, 10)),
     label("Légende"), html(legend_html(), margin=(4, 10)),
     pn.Spacer(height=10), reset,
 ]

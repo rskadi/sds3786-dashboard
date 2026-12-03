@@ -3,7 +3,7 @@
 Tableau de bord interactif (Panel + Plotly) — SDS3786, Automne 2026.
 Rayane Slimane-Kadi · Mohamed Elsobky
 
-**Question centrale :** existe-t-il une relation entre l'inflation et le chômage (courbe de Phillips), diffère-t-elle
+**Question centrale :** chômage et inflation vont-ils ensemble, et lequel fait le plus mal ? En détail : existe-t-il une relation entre l'inflation et le chômage (courbe de Phillips), diffère-t-elle
 selon les pays et dans le temps ? Et pour aller plus loin : la croissance fait-elle baisser le chômage (loi d'Okun), et
 lequel, du chômage ou de l'inflation, coûte le plus au bien-être ?
 
@@ -87,13 +87,13 @@ code FMI, `Indicator Type` (constante), `Note`, colonnes vides.
 
 | Question | Onglet(s) |
 |---|---|
-| Q1 – Inflation et chômage sont-ils liés ? | Phillips (nuage + tendance), KPI r médian |
-| Q2 – La relation diffère-t-elle selon le pays ? | Phillips : histogramme des r, carte et classement du r ; Profils |
-| Q3 – … et dans le temps ? | Phillips : sélecteur de période, r par décennie ; Pays : séries avec crises |
-| Q4 – L'inflation vient-elle de l'alimentation ou de l'énergie ? | Pays : barres globale / alimentaire / énergie |
-| Q5 – La croissance fait-elle baisser le chômage ? | Okun : nuage, Okun vs Phillips, médianes annuelles |
-| Q6 – Chômage ou inflation : lequel nuit le plus au bien-être ? | Bien-être : nuage, régression avec/sans contrôle du PIB/hab. |
-| Action – Quels pays surveiller ? | Alertes : stagflation (2 définitions), seuils, historique, export CSV ; KPI |
+| Q1 – Inflation et chômage sont-ils liés ? | Chômage vs inflation (nuage + tendance), KPI r médian |
+| Q2 – La relation diffère-t-elle selon le pays ? | Chômage vs inflation : histogramme des r, carte et classement du r ; Pays semblables |
+| Q3 – … et dans le temps ? | Chômage vs inflation : sélecteur de période, r par décennie ; Fiche pays : séries avec crises |
+| Q4 – L'inflation vient-elle de l'alimentation ou de l'énergie ? | Fiche pays : barres globale / alimentaire / énergie |
+| Q5 – La croissance fait-elle baisser le chômage ? | Croissance vs chômage (loi d'Okun) : nuage, comparaison des deux liens, médianes annuelles |
+| Q6 – Chômage ou inflation : lequel nuit le plus au bien-être ? | Effet sur le bonheur : régression avec/sans contrôle du revenu, nuage |
+| Action – Quels pays surveiller ? | Pays à surveiller : stagflation (2 définitions), seuils, historique, export CSV ; KPI |
 
 Constats : r de Phillips médian ≈ −0,10 en 1991–2000 et 2001–2010, ≈ −0,02 en 2011–2021 (aplatissement) ;
 la loi d'Okun se vérifie dans 89 % des pays (r médian −0,43) contre 55 % pour Phillips ; à PIB/hab. égal,
@@ -103,21 +103,21 @@ la loi d'Okun se vérifie dans 89 % des pays (r médian −0,43) contre 55 % pou
 
 Thème sombre unique (police Inter, cartes arrondies, palette validée pour fond sombre ; tous les jetons de couleur sont définis en tête de `app.py`, section « thème sombre »).
 
-En haut, toujours visibles : la question de recherche et 5 KPI pour l'**année affichée** (chômage, inflation,
-croissance, lien chômage–inflation sur les 10 ans qui finissent cette année-là, stagflation), avec mini-courbe.
-Dessous, **7 onglets**, chacun avec une ligne « Filtres de l'onglet » (filtres locaux) :
+En haut, toujours visibles : la question de recherche, une rangée de **4 étapes** qui la découpe et donne chaque réponse
+en une ligne (chaque étape a son onglet numéroté), puis 3 KPI pour l'**année affichée** (chômage, inflation, croissance).
+Dessous, les 4 onglets des étapes, puis 3 onglets « Explorer » qui servent à vérifier les réponses (où, quel type de pays, un pays précis). Chaque onglet a une ligne « Filtres de l'onglet » (filtres locaux) :
 
 | Onglet | Question | Filtres locaux |
 |---|---|---|
-| 🌍 Monde | Où en est chaque pays cette année ? Carte + 10 premiers | indicateur (chômage, inflation, croissance, bonheur, misère), ordre du classement |
-| 📉 Phillips | Chômage ↑ ⇒ inflation ↓ ? Nuage, r par pays, par décennie, carte du r | période (1991–2021 ou une décennie) |
-| 📈 Okun | Croissance ↑ ⇒ chômage ↓ ? Nuage, Okun vs Phillips, médianes annuelles | période, décalage (même année / année suivante) |
-| 🙂 Bien-être | Chômage ou inflation : lequel pèse le plus sur le bonheur ? Nuage + régression | variable en x, couleur (revenu / région), contrôle du PIB/hab. |
-| 🧩 Profils | Quels pays se ressemblent ? Nuage des profils + tableau | nombre de profils k (2–6), axe x (chômage / PIB/hab.) |
-| 🔎 Pays | Fiche des pays choisis : séries avec crises, inflation par catégorie | pays affiché, indicateurs (4), médiane de la région |
-| 🚨 Alertes | Quels pays surveiller ? Stagflation par année + tableau | définition (chômage en hausse / croissance < 1 %), seuils, seulement les alertes |
+| 📉 1 · Chômage vs inflation | Vont-ils ensemble ? Nuage, r par pays, par décennie, carte du r | période (1991–2021 ou une décennie) |
+| 📈 2 · Croissance vs chômage | Qu'est-ce qui fait bouger le chômage ? (loi d'Okun) | période, décalage (même année / année suivante) |
+| 🙂 3 · Effet sur le bonheur | Lequel fait le plus mal aux gens ? Régression + nuage | à revenu égal, variable en x, couleur |
+| 🚨 4 · Pays à surveiller | Où frappent-ils en même temps ? Stagflation par année + tableau | définition, seuils, seulement les alertes |
+| 🌍 Explorer · Carte | Où se trouvent les pays des étapes ? Carte + 10 premiers | indicateur, ordre du classement |
+| 🧩 Explorer · Pays semblables | Le lien de l'étape 1 dépend-il du type de pays ? KMeans + tableau | nombre de profils k (2–6), axe x |
+| 🔎 Explorer · Fiche pays | Les réponses des étapes pour un seul pays, vs sa région | pays affiché, indicateurs (4), médiane de la région |
 
-Une seule phrase 💡 par onglet, recalculée selon les filtres. Les filtres de la barre latérale (année, régions, revenu,
+En haut de chaque onglet, un encadré bleu pose sa question et donne la réponse en une ligne, recalculée selon les filtres. Les filtres de la barre latérale (année, régions, revenu,
 pays) s'appliquent à **tous** les onglets ; une ligne au-dessus des onglets rappelle les filtres actifs.
 Un clic sur un pays (carte, classement, nuage, tableau) l'ajoute au filtre Pays.
 
@@ -139,9 +139,9 @@ Couleurs d'état (couleur + icône + libellé, identiques partout) :
    - Filtres locaux dans chacun des 7 onglets (voir tableau ci-dessus).
    - Liens entre graphiques : un clic sur un pays l'ajoute au filtre Pays (et ouvre sa fiche depuis la carte, le classement ou le tableau) ; un clic sur une barre d'Alertes choisit l'année.
    - Tri : classement des 10 pays (ordre au choix), tableau triable et filtrable ; zoom et survol sur tous les graphiques.
-2. **Aperçu des données** : 5 KPI avec repère et tendance, fiche pays, tendances (séries, décennies, médianes annuelles),
+2. **Aperçu des données** : 4 étapes résumées, 3 KPI avec repère et tendance, fiche pays, tendances (séries, décennies, médianes annuelles),
    comparaisons (carte, classement, région, profils, Okun vs Phillips, régression).
-3. **Guide d'utilisation** : question de recherche, onglets nommés, une phrase 💡 par onglet, légende des couleurs, bouton *Guide*.
+3. **Guide d'utilisation** : question de recherche en titre, onglets nommés par leur sujet, encadré question → réponse en tête de chaque onglet, légende des couleurs, bouton *Guide* (3 gestes + tableau des onglets).
 4. **Action / décision** : alertes de stagflation (icône + libellé + couleur), pays semblables, écart à la région, export CSV.
 
 Types de graphiques : carte choroplèthe, barres horizontales (classement, coefficients avec intervalles), nuages de points
