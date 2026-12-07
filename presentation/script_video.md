@@ -1,24 +1,41 @@
 # Script vidéo · Rapport technique (10 à 12 minutes)
 
-**Comment l'utiliser :** lisez à voix haute, à un rythme normal. ≈ 1 500 mots, soit environ 10 min 30 de parole, plus le temps des clics de démo : 11 à 12 minutes au total.
-**Partage en deux clips d'un seul bloc :** Rayane enregistre la 1re moitié (diapos 1 à 9 : intro, données, survol, maquette, section 1), Mohamed la 2e (diapos 10 à 16 : sections 2 à 6, ressources, conclusion). Il suffit de coller le clip de Mohamed après celui de Rayane.
-`[DIAPO]` = montrer une diapo · `[DÉMO]` = montrer le tableau de bord en direct · `[CAMÉRA]` = visage visible (Rayane au début de la vidéo, Mohamed à la fin).
+**Comment l'utiliser :** lisez à voix haute, à un rythme normal. ≈ 1 650 mots, soit environ 11 minutes de parole avec les clics de démo : chronométrez une fois pour rester sous 12 minutes.
+**4 clips, à coller dans cet ordre :**
+1. **Intro, ensemble à la caméra** (diapo 1) : Rayane parle, puis Mohamed.
+2. **Rayane seul** (diapos 2 à 8) : motivation, données, nettoyage, survol, maquette, composantes.
+3. **Mohamed seul** (diapos 9 à 15) : les 6 sections et les ressources.
+4. **Conclusion, ensemble à la caméra** (diapo 16) : Rayane parle, puis Mohamed.
+
+`[DIAPO]` = montrer une diapo · `[DÉMO]` = montrer le tableau de bord en direct · `[CAMÉRA]` = vos deux visages visibles.
 
 ---
 
-# CLIP 1 · RAYANE (diapos 1 à 9)
+# CLIP 1 · INTRO, ENSEMBLE À LA CAMÉRA (diapo 1)
 
-## 1 · Titre, équipe, motivation (≈ 45 s) — RAYANE
+## 1 · Titre, équipe, utilisateurs (≈ 20 s)
 
-`[CAMÉRA + DIAPO titre]`
+`[CAMÉRA, les deux visages + DIAPO titre]`
 
-> Bonjour, je suis Rayane Slimane-Kadi, et voici Mohamed Elsobky. Notre projet s'appelle « Comment vont les pays du monde ? Au-delà du PIB ».
->
+**RAYANE :**
+
+> Bonjour, je suis Rayane Slimane-Kadi. Notre projet s'appelle « Comment vont les pays du monde ? Au-delà du PIB ».
+
+**MOHAMED :**
+
+> Et moi, je suis Mohamed Elsobky. Notre tableau de bord s'adresse aux étudiants en économie, aux journalistes et aux analystes de politiques publiques, qui veulent comparer des pays sans manipuler eux-mêmes les données.
+
+---
+
+# CLIP 2 · RAYANE SEUL (diapos 2 à 8)
+
+## Motivation (≈ 30 s) — RAYANE
+
+`[DIAPO motivation]`
+
 > On résume souvent un pays avec un seul chiffre, le PIB. Mais un pays, c'est aussi l'emploi, les prix, la santé, l'éducation, la place des femmes et l'environnement. Notre tableau de bord met ces six dimensions côte à côte, pour 177 pays, de 1991 à 2021.
 >
 > Un tableau de bord interactif est idéal pour ça : il y a trop de pays, d'années et d'indicateurs pour un graphique fixe. L'utilisateur choisit sa région, sa période et son indicateur, et le tableau répond à sa question.
->
-> Nos utilisateurs cibles sont les étudiants en économie, les journalistes et les analystes de politiques publiques.
 
 ---
 
@@ -59,7 +76,7 @@
 >
 > La disposition va du général au détail. En haut, six indicateurs clés, un par section. À gauche, les filtres globaux, région, groupe de développement et pays, qui changent toutes les sections. Au centre, six onglets. Chaque onglet a ses propres filtres, un encadré qui pose la question et donne la réponse, puis les graphiques.
 >
-`[DIAPO maquette]`
+> `[DIAPO maquette]`
 >
 > Voici la maquette de notre proposition. On a gardé la structure : le titre et le bouton Guide en haut, les filtres à gauche, les indicateurs clés, puis la carte, le nuage de points et les séries temporelles, et l'alerte de stagflation. Ce qui a changé : on est passés d'une seule question, chômage et inflation, à six sections en onglets, avec un troisième jeu de données, celui du PNUD. On a six indicateurs clés au lieu de trois, en vert, jaune ou rouge, 19 graphiques au lieu de quatre, des filtres propres à chaque section, et deux méthodes du cours en plus : la forêt aléatoire et KMeans. Bref, plus de thèmes et beaucoup plus d'interactivité.
 >
@@ -72,12 +89,16 @@
 > - **L'aide à la décision** : un code couleur, vert, jaune ou rouge, et des seuils d'alerte réglables.
 >
 > Pour l'apparence, on a choisi un thème sombre et sobre, parce que c'est un outil d'analyse : les couleurs vives sont réservées aux signaux.
+>
+> Mohamed va maintenant vous présenter les six sections du tableau de bord.
 
 ---
 
+# CLIP 3 · MOHAMED SEUL (diapos 9 à 15)
+
 ## 4 · Explication des panneaux (≈ 6 min)
 
-### Section 1 · Chômage vs inflation — RAYANE
+### Section 1 · Chômage vs inflation — MOHAMED
 
 `[DÉMO : onglet 1]`
 
@@ -88,18 +109,12 @@
 > - La **carte choroplèthe** place ce r sur le monde. C'est notre analyse de données géographiques, jointe par le code ISO3.
 >
 > `[DÉMO : changer la période, puis l'inflation « Énergie »]` On choisit la période, le type d'inflation et le seuil de stagflation. La réponse : pas vraiment de lien. Le r médian est de −0,05, et seulement 56 % des pays vont en sens inverse.
->
-> Mohamed va maintenant vous présenter les cinq autres sections et notre conclusion.
-
----
-
-# CLIP 2 · MOHAMED (diapos 10 à 16)
 
 ### Section 2 · Revenu et croissance — MOHAMED
 
-`[CAMÉRA, quelques secondes, puis DÉMO : onglet 2]`
+`[DÉMO : onglet 2]`
 
-> Bonjour, je suis Mohamed Elsobky. Je continue avec la deuxième section : les pays pauvres rattrapent-ils les pays riches ?
+> Deuxième section : les pays pauvres rattrapent-ils les pays riches ?
 >
 > - La **carte** montre le revenu par habitant, sur une échelle logarithmique : d'environ 700 dollars au Soudan du Sud à plus de 90 000 au Qatar.
 > - Le **nuage de convergence** met le revenu de départ en x et la croissance moyenne ensuite en y. La tendance descend : les pays plus pauvres ont grandi un peu plus vite, avec un r de −0,26.
@@ -169,12 +184,20 @@
 
 ---
 
-## 6 · Conclusion et travail futur (≈ 1 min) — MOHAMED
+---
 
-`[CAMÉRA]`
+# CLIP 4 · CONCLUSION, ENSEMBLE À LA CAMÉRA (diapo 16)
+
+## 6 · Conclusion et travail futur (≈ 1 min)
+
+`[CAMÉRA, les deux visages + DIAPO conclusion]`
+
+**RAYANE :**
 
 > Pour conclure, on a joint trois jeux de données en un panel de 177 pays sur 31 ans, et on a utilisé l'analyse exploratoire, la classification, le clustering et l'analyse géographique. On a appris qu'un pays ne se résume pas à un chiffre : le chômage et l'inflation ne vont pas vraiment ensemble, la santé et le revenu progressent, mais l'égalité et l'environnement restent loin du but.
->
+
+**MOHAMED :**
+
 > Avec plus de temps, on ajouterait des prévisions de séries temporelles, par exemple pour l'espérance de vie ou le CO₂.
 >
 > En classe, nos collègues ont apprécié la variété des graphiques, l'interactivité rapide et fluide, et les signaux de couleur. Ils nous ont suggéré plus de contraste pour le thème sombre et les filtres, des seuils d'alerte plus explicites, et des explications longues dans des sections qu'on peut replier. Ce seront nos prochaines améliorations.
