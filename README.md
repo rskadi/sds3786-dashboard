@@ -49,5 +49,5 @@ Méthodes et bibliothèques, étape par étape : voir **[METHODES.md](METHODES.m
 |---|---|
 | `prepare_data.py` | nettoyage, melt, jointure, contrôle des noms (texte), imputation (interpolation + régression), classification, KMeans |
 | `app.py` | tableau de bord (6 sections) |
-| `analyse_donnees.ipynb` | AED de la version précédente (chômage / inflation) |
+| `analyse_donnees.ipynb` | toutes les étapes pas à pas : AED, nettoyage, imputation, chiffres des 6 sections, forêt aléatoire, KMeans, vérification |
 | `presentation/` | diapos (PDF + HTML source), captures d'écran, script |
