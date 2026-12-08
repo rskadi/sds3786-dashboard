@@ -31,7 +31,7 @@
 
 ## Motivation (≈ 30 s) — RAYANE
 
-`[DIAPO motivation]`
+**🖥 DIAPO 2**
 
 > On résume souvent un pays avec un seul chiffre, le PIB. Mais un pays, c'est aussi l'emploi, les prix, la santé, l'éducation, la place des femmes et l'environnement. Notre tableau de bord met ces six dimensions côte à côte, pour 177 pays, de 1991 à 2021.
 >
@@ -43,7 +43,7 @@
 
 ### Les jeux de données et l'AED — RAYANE
 
-`[DIAPO données]`
+**🖥 DIAPO 3**
 
 > On utilise trois jeux de données qui se complètent :
 > - Sur Kaggle, le **chômage** de la Banque mondiale et de l'OIT, de 1991 à 2021.
@@ -52,42 +52,74 @@
 >
 > Les deux premiers donnent l'économie à court terme. Le PNUD donne tout le reste, plus la région et le groupe de développement de chaque pays, qui servent à nos filtres.
 
-`[DIAPO AED]`
+**🖥 DIAPO 4**
 
-> Pour l'analyse exploratoire, on a regardé les dimensions, les types, le pourcentage de valeurs manquantes et les distributions. L'inflation et le CO₂ sont très asymétriques : quelques pays ont des valeurs énormes, comme l'hyperinflation au Venezuela. Dans le tableau de bord, on masque donc l'inflation au-dessus de 50 %, et on utilise une échelle logarithmique pour le revenu et le CO₂.
+> Pour l'analyse exploratoire, on a fait comme en cours : on a regardé les types de données, la complétude, les distributions et les valeurs aberrantes.
+>
+> On a surtout des données numériques continues, plus deux catégorielles : la région, qui est nominale, et le groupe de développement, qui est ordinal.
+>
+> Pour la complétude, le tableau montre le pourcentage de valeurs manquantes : presque rien pour le chômage, mais deux tiers pour l'IDH ajusté aux inégalités, que le PNUD ne calcule que depuis 2010.
+>
+> Pour les distributions, l'inflation et le CO₂ sont très asymétriques, avec des valeurs aberrantes, comme l'hyperinflation au Venezuela. Ces valeurs sont vraies, donc on ne les supprime pas, mais on masque l'inflation au-dessus de 50 % dans les graphiques et on utilise une échelle logarithmique pour le revenu et le CO₂.
+>
+> C'est aussi pour ça que, dans tout le tableau de bord, on utilise la médiane plutôt que la moyenne : elle ne se laisse pas tirer par ces valeurs extrêmes.
 
 ### Nettoyage, doublons, imputation — RAYANE
 
-`[DIAPO nettoyage]`
+**🖥 DIAPO 5**
 
-> Pour le nettoyage, on a d'abord lu chaque fichier avec le bon encodage : l'inflation est en latin-1, sinon « Côte d'Ivoire » devient illisible. On a passé les tableaux du format large, une colonne par année, au format long, une ligne par pays et par année. On a retiré les agrégats comme « Monde », puis joint les trois jeux sur le code pays ISO3 et l'année.
+> Le nettoyage s'est fait en deux temps. D'abord la manipulation : le bon encodage pour chaque fichier, puis le passage au format long, une ligne par pays et par année.
 >
-> Pour vérifier la jointure et éviter les doublons, on a comparé les noms de pays avec une mesure de similarité de texte. 13 paires avaient des noms différents, comme « Kyrgyz Republic » et « Kyrgyzstan ». On les a vérifiées à la main : toutes étaient correctes.
+> Ensuite, la validation, avec trois vérifications vues en cours. Standards d'encodage : on garde seulement les vrais codes ISO3, ce qui retire « Monde » et les régions. Cohérence : 13 pays avaient des noms différents d'un jeu à l'autre, comme « Kyrgyz Republic » et « Kyrgyzstan », et tous correspondaient. Unicité : aucun doublon.
 >
-> Pour l'imputation, on a interpolé seulement les trous de deux ans ou moins, soit 42 valeurs d'inflation. Les trous plus longs restent vides. Et on a complété 4 valeurs d'IDH avec une régression linéaire sur ses composantes, avec un R² de 0,999. Au final : 177 pays, 31 ans, 5 487 lignes et 32 colonnes.
+> Pour les données manquantes, on a supprimé deux attributs trop incomplets, mais pas les lignes incomplètes : on en aurait perdu les trois quarts. Puis on a imputé 42 valeurs d'inflation en se basant sur le temps, seulement pour les trous de deux ans ou moins, et 4 valeurs d'IDH par régression, testée avec une erreur absolue moyenne de 0,004.
+>
+> Résultat : 177 pays sur 31 ans.
 
 ---
 
 ## 3 · Survol du tableau de bord (≈ 1 min 15) — RAYANE
 
-`[DÉMO : page d'accueil]`
+**🖥 DIAPO 6**
 
-> Voici le tableau de bord, fait en Python avec Panel et Plotly, et en ligne sur GitHub Pages.
+> Voici notre tableau de bord. On l'a fait en Python, avec Panel et Plotly, et il est en ligne sur GitHub Pages. La page va du général au détail.
+
+**▶ PASSER À LA DÉMO**
+
+> Tout en haut, vous voyez six indicateurs clés, un pour chaque section : le chômage et l'inflation, la croissance, l'espérance de vie, l'IDH, les femmes au parlement et le CO₂. Leur couleur dit tout de suite si la situation est bonne, à surveiller ou préoccupante.
 >
-> La disposition va du général au détail. En haut, six indicateurs clés, un par section. À gauche, les filtres globaux, région, groupe de développement et pays, qui changent toutes les sections. Au centre, six onglets. Chaque onglet a ses propres filtres, un encadré qui pose la question et donne la réponse, puis les graphiques.
+> À gauche, ce sont les filtres globaux : la région, le groupe de développement et le pays. Je vais choisir l'Afrique subsaharienne dans « Régions ». Regardez ce qui change : la ligne sous les indicateurs dit maintenant 45 pays au lieu de 177, et tous les indicateurs se recalculent. Par exemple, l'espérance de vie médiane passe de 71,7 à 61,4 ans, et sa carte devient rouge.
 >
-> `[DIAPO maquette]`
+> Au centre, il y a six onglets, un par thème. Si je vais dans l'onglet Santé, vous voyez que le filtre est toujours là : les graphiques ne montrent que les pays d'Afrique subsaharienne. Un filtre global change donc toutes les sections en même temps.
 >
+> Chaque onglet a aussi sa propre ligne de filtres, ici, qui ne change que cette section. Juste en dessous, l'encadré bleu pose la question de la section et donne la réponse, avec les chiffres. Puis viennent les graphiques.
+>
+> Je clique sur « Réinitialiser » pour revenir aux 177 pays, et je retourne au premier onglet.
+
+### Maquette vs tableau final — RAYANE
+
+**🖥 DIAPO 7**
+
 > Voici la maquette de notre proposition. On a gardé la structure : le titre et le bouton Guide en haut, les filtres à gauche, les indicateurs clés, puis la carte, le nuage de points et les séries temporelles, et l'alerte de stagflation. Ce qui a changé : on est passés d'une seule question, chômage et inflation, à six sections en onglets, avec un troisième jeu de données, celui du PNUD. On a six indicateurs clés au lieu de trois, en vert, jaune ou rouge, 19 graphiques au lieu de quatre, des filtres propres à chaque section, et deux méthodes du cours en plus : la forêt aléatoire et KMeans. Bref, plus de thèmes et beaucoup plus d'interactivité.
+
+### Composantes et apparence — RAYANE
+
+**🖥 DIAPO 8**
+
+> On retrouve dans le tableau de bord les quatre composantes vues en cours.
+
+**▶ PASSER À LA DÉMO**
+
+> D'abord, la vue d'ensemble : ce sont ces six indicateurs clés, qui résument tout en un coup d'œil.
 >
-> `[DIAPO composantes]`
+> Ensuite, l'interactivité. En plus des filtres, je peux passer la souris sur un point du nuage de points : la bulle me donne le pays et l'année. Je peux aussi tracer un rectangle pour zoomer sur une zone, et un double-clic me ramène à la vue complète.
 >
-> On retrouve les quatre composantes :
-> - **La vue d'ensemble** : les indicateurs clés.
-> - **L'interactivité** : les filtres, le survol et le zoom.
-> - **L'aide à l'utilisateur** : le bouton Guide, les encadrés question-réponse et la légende.
-> - **L'aide à la décision** : un code couleur, vert, jaune ou rouge, et des seuils d'alerte réglables.
+> Troisième composante, l'aide à l'utilisateur. Le bouton « Guide », en haut à droite, ouvre un tableau qui explique chaque section, ses variables et ses filtres. Je le ferme. Il y a aussi la légende des couleurs, ici dans la barre de gauche, et l'encadré question-réponse dans chaque section.
 >
+> Et enfin, l'aide à la décision. Les couleurs vert, jaune et rouge signalent ce qui est préoccupant, et les seuils d'alerte sont réglables. Par exemple, ce curseur règle la zone de stagflation. À 10 %, la zone rouge compte 311 pays-années. Si je monte le seuil à 20 %, la zone rétrécit et il n'en reste que 128. L'utilisateur choisit donc lui-même ce qu'il considère comme une alerte. Je remets 10.
+
+**🖥 RETOUR À LA DIAPO 8**
+
 > Pour l'apparence, on a choisi un thème sombre et sobre, parce que c'est un outil d'analyse : les couleurs vives sont réservées aux signaux.
 >
 > Mohamed va maintenant vous présenter les six sections du tableau de bord.

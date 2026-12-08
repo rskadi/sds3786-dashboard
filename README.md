@@ -49,5 +49,7 @@ Méthodes et bibliothèques, étape par étape : voir **[METHODES.md](METHODES.m
 |---|---|
 | `prepare_data.py` | nettoyage, melt, jointure, contrôle des noms (texte), imputation (interpolation + régression), classification, KMeans |
 | `app.py` | tableau de bord (6 sections) |
-| `analyse_donnees.ipynb` | toutes les étapes pas à pas : AED, nettoyage, imputation, chiffres des 6 sections, forêt aléatoire, KMeans, vérification |
+| `analyse_donnees.ipynb` | toutes les étapes pas à pas : AED, nettoyage, imputation, chiffres des 6 sections, forêt aléatoire, KMeans, analyse géospatiale (carte), vérification |
 | `presentation/` | diapos (PDF + HTML source), captures d'écran, script |
+
+ChatGPT et Claude ont été utilisés pour aider à la rédaction du code Python.
