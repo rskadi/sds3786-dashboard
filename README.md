@@ -15,8 +15,6 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/panel serve app.py --show   # http://localhost:5006/app
 ```
 
-GitHub Pages : `./build_pages.sh` reconstruit `docs/` (Python dans le navigateur via Pyodide).
-
 ## Données : 3 jeux
 
 | Jeu | Source | Contenu |
@@ -41,13 +39,12 @@ Jointure sur ISO3 + année → 177 pays, 5 487 lignes, 32 colonnes (`data/clean/
 
 Filtres globaux (barre latérale) : régions, groupes IDH, pays. En haut : 6 indicateurs clés (un par section) en vert / jaune / rouge.
 
-Méthodes et bibliothèques, étape par étape : voir **[METHODES.md](METHODES.md)**.
-
 ## Fichiers
 
 | Fichier | Rôle |
 |---|---|
 | `prepare_data.py` | nettoyage, melt, jointure, contrôle des noms (texte), imputation (interpolation + régression), classification, KMeans |
 | `app.py` | tableau de bord (6 sections) |
-| `analyse_donnees.ipynb` | toutes les étapes pas à pas : AED, nettoyage, imputation, chiffres des 6 sections, forêt aléatoire, KMeans, vérification |
-| `presentation/` | diapos (PDF + HTML source), captures d'écran, script |
+| `analyse_donnees.ipynb` | toutes les étapes pas à pas : AED, nettoyage, imputation, chiffres des 6 sections, forêt aléatoire, KMeans, analyse géospatiale (carte), vérification |
+
+ChatGPT et Claude ont été utilisés pour aider à la rédaction du code Python.
