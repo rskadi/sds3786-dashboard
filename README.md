@@ -3,6 +3,8 @@
 Tableau de bord interactif (Panel + Plotly) — SDS3786, Automne 2026.
 Rayane Slimane-Kadi · Mohamed Elsobky
 
+**Version en ligne (aucune installation) :** https://rskadi.github.io/sds3786-dashboard/
+
 **Question centrale :** au-delà du PIB, comment vont les pays ? Le tableau de bord garde la question de départ
 (chômage et inflation vont-ils ensemble ?) et l'élargit à 5 autres dimensions : revenu, santé, développement humain,
 égalité, environnement. **6 sections, chacune avec ses propres variables et ses propres filtres.**
